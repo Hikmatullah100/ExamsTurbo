@@ -17,6 +17,18 @@
       const SUPABASE_URL = "https://zfmjphrmmomqetwybnvf.supabase.co";
       const SUPABASE_KEY = "sb_publishable_3E-kU_72T0qqWQ7bFEyTaQ_NHKqGCzK";
 
+      const vendorOnly = window.location.pathname.match(
+        /^\/vendors\/([a-z0-9-]+)\/?$/i,
+      );
+      if (vendorOnly) {
+        sessionStorage.setItem(
+          "examTurboPendingPath",
+          `/vendors/${vendorOnly[1].toLowerCase()}/`,
+        );
+        window.location.replace("/vendors/");
+        return;
+      }
+
       const examMatch = window.location.pathname.match(
         /^\/exams\/([a-z0-9-]+)\/?$/i,
       );

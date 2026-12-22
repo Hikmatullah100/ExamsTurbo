@@ -11,6 +11,12 @@ import { setRememberSession, supabaseClient } from "./supabase.js";
 
 const page = document.body.dataset.authPage;
 
+// Login ke baad sirf checkout.html par wapas bhejte hain, aur kisi page par nahi.
+function getNextPath() {
+  const next = new URLSearchParams(window.location.search).get("next");
+  return next === "checkout.html" ? "../checkout.html" : "../dashboard/";
+}
+
 function showMessage(element, message, type) {
   if (!element) {
     return;
@@ -105,7 +111,7 @@ function initLogin() {
         return;
       }
 
-      window.location.replace("../dashboard/");
+      window.location.replace(getNextPath());
     } catch (error) {
       showMessage(message, getAuthErrorMessage(error, "login"), "error");
     } finally {
@@ -171,7 +177,7 @@ function initRegister() {
       const { session } = await signUp(fullName, email, password);
 
       if (session) {
-        window.location.replace("../dashboard/");
+        window.location.replace(getNextPath());
         return;
       }
 
@@ -287,6 +293,57 @@ function initForgotPassword() {
   });
 }
 
+async function loadOrders() {
+  const list = document.getElementById("ordersList");
+  if (!list) return;
+  list.textContent = "Loading your orders...";
+
+  const { data, error } = await supabaseClient
+    .from("orders")
+    .select("id,total_cents,created_at,paid_at,order_items(exam_name,exam_code)")
+    .eq("status", "paid")
+    .order("paid_at", { ascending: false })
+    .limit(50);
+
+  if (error) {
+    list.textContent = "Your orders could not be loaded. Please try again later.";
+    return;
+  }
+
+  if (!data || !data.length) {
+    list.textContent = "You have no paid orders yet.";
+    return;
+  }
+
+  list.replaceChildren();
+
+  data.forEach((order) => {
+    const card = document.createElement("div");
+    card.className = "order-card";
+
+    const head = document.createElement("div");
+    head.className = "order-card-head";
+    const date = document.createElement("span");
+    date.textContent = new Date(order.paid_at || order.created_at).toLocaleDateString();
+    const total = document.createElement("strong");
+    total.textContent = `$${(order.total_cents / 100).toFixed(2)}`;
+    head.append(date, total);
+
+    const items = document.createElement("ul");
+    (order.order_items || []).forEach((item) => {
+      const li = document.createElement("li");
+      li.textContent = item.exam_code ? `${item.exam_name} (${item.exam_code})` : item.exam_name;
+      items.appendChild(li);
+    });
+
+    const ref = document.createElement("small");
+    ref.textContent = `Order ${String(order.id).slice(0, 8).toUpperCase()}`;
+
+    card.append(head, items, ref);
+    list.appendChild(card);
+  });
+}
+
 async function initDashboard() {
   const loadingMessage = document.getElementById("dashboardLoading");
   const content = document.getElementById("dashboardContent");
@@ -314,6 +371,7 @@ async function initDashboard() {
         user.app_metadata?.role || "Customer";
       loadingMessage.hidden = true;
       content.hidden = false;
+      loadOrders();
     } catch {
       loadingMessage.hidden = true;
       showMessage(

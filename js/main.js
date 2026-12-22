@@ -29,6 +29,14 @@
   const vendorsById = new Map(vendors.map((vendor) => [vendor.id, vendor]));
   const defaultExamCover = "/assets/exam-covers/aace-psp.jpeg";
   const examPathPattern = /^\/exams\/([a-z0-9-]+)\/?$/i;
+  const vendorPathPattern = /^\/vendors\/([a-z0-9-]+)\/?$/i;
+  function goToVendor(vendor) {
+    const path = `/vendors/${vendor.id}/`;
+    if (window.location.pathname !== path) {
+      window.history.pushState({ vendorId: vendor.id }, "", path);
+    }
+    openVendor(vendor);
+  }
   const examCodeSlug = (exam) =>
     String(exam?.examCode || exam?.code || "")
       .trim()
@@ -331,10 +339,10 @@
     if (suggestion.kind === "exam") {
       const route = examPageRoute(suggestion.exam);
       if (route) window.location.assign(route);
-      else if (suggestion.vendor) openVendor(suggestion.vendor);
+      else if (suggestion.vendor) goToVendor(suggestion.vendor);
       return;
     }
-    if (suggestion.vendor) openVendor(suggestion.vendor);
+    if (suggestion.vendor) goToVendor(suggestion.vendor);
   }
   function renderSearchSuggestions() {
     const query = search.value.trim();
@@ -602,6 +610,12 @@
               const price = hasPrice
                 ? `$${Number(exam.price).toFixed(2)}`
                 : "";
+              const formats = Array.isArray(exam.formats)
+                ? exam.formats
+                    .filter((format) => typeof format === "string" && format.trim())
+                    .map((format) => format.trim())
+                    .join(", ")
+                : "";
               const detailUrl = examPageRoute(exam) || "#";
               return `
           <li>
@@ -617,7 +631,7 @@
             </div>
             <div class="vendor-exam-row-actions">
               ${price ? `<span class="vendor-exam-row-price">${price}</span>` : ""}
-              ${exam.accessType ? `<span class="vendor-exam-row-access">${escapeHTML(exam.accessType)}</span>` : ""}
+              ${exam.accessType ? `<span class="vendor-exam-row-access">${formats ? `${escapeHTML(formats)} · ` : ""}${escapeHTML(exam.accessType)}</span>` : ""}
               <span class="vendor-exam-row-button">Details <i class="fa-solid fa-arrow-right" aria-hidden="true"></i></span>
             </div>
             </a>
@@ -659,7 +673,7 @@
         window.history.replaceState(
           { vendorId: currentVendor?.id },
           "",
-          "/vendors/",
+          currentVendor ? `/vendors/${currentVendor.id}/` : "/vendors/",
         );
       }
       showVendorExamLibrary();
@@ -696,15 +710,29 @@
     vendorExamActionStatus.textContent = `${activeExam.examTitle} added to your cart.`;
   });
   document.getElementById("buyExamNow").addEventListener("click", () => {
-    vendorExamActionStatus.textContent =
-      "Checkout is not connected. No payment or order was created.";
+    if (!activeExam) return;
+    if (!window.CertiCart?.add) {
+      vendorExamActionStatus.textContent =
+        "Cart integration is unavailable. The item was not added.";
+      return;
+    }
+    window.CertiCart.add(
+      {
+        id: activeExam.id,
+        name: activeExam.examTitle,
+        code: activeExam.examCode,
+        price: activeExam.price,
+      },
+      activeExam.vendor,
+    );
+    window.location.href = "/checkout.html";
   });
   grid.addEventListener("click", (event) => {
     const link = event.target.closest("[data-vendor]");
     if (!link) return;
     event.preventDefault();
     const vendor = vendors.find((item) => item.id === link.dataset.vendor);
-    if (vendor) openVendor(vendor);
+    if (vendor) goToVendor(vendor);
   });
   document.getElementById("examList").addEventListener("click", (event) => {
     const button = event.target.closest(".add-product");
@@ -726,13 +754,28 @@
   }
 
   window.addEventListener("popstate", () => {
-    const match = window.location.pathname.match(examPathPattern);
-    if (match) {
-      if (!openExamRoute(match[1])) {
+    const path = window.location.pathname;
+    const examMatch = path.match(examPathPattern);
+    if (examMatch) {
+      if (!openExamRoute(examMatch[1])) {
         window.history.replaceState(null, "", "/vendors/");
       }
-    } else if (activeExam) {
-      showVendorExamLibrary();
+      return;
+    }
+    const vendorMatch = path.match(vendorPathPattern);
+    const vendor = vendorMatch && vendorsById.get(vendorMatch[1]);
+    if (vendor) {
+      openVendor(vendor);
+      return;
+    }
+    if (activeExam) showVendorExamLibrary();
+    vendorModal.hide();
+  });
+
+  modalElement.addEventListener("hidden.bs.modal", () => {
+    const path = window.location.pathname;
+    if (vendorPathPattern.test(path) || examPathPattern.test(path)) {
+      window.history.replaceState(null, "", "/vendors/");
     }
   });
 
@@ -751,6 +794,9 @@
         `/exams/${pendingMatch[1].toLowerCase()}`,
       );
     }
+    if (vendorPathPattern.test(pendingPath)) {
+      window.history.replaceState(null, "", pendingPath);
+    }
   }
 
   const examRoute = window.location.pathname.match(examPathPattern);
@@ -759,6 +805,10 @@
       window.history.replaceState(null, "", "/vendors/");
     }
   } else {
+    const vendorRoute = window.location.pathname.match(vendorPathPattern);
+    if (vendorRoute && vendorsById.has(vendorRoute[1])) {
+      openVendor(vendorsById.get(vendorRoute[1]));
+    }
     const query = new URLSearchParams(window.location.search);
     const requestedVendor = query.get("vendor");
     if (requestedVendor) {

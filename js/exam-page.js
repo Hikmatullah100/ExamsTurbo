@@ -214,6 +214,62 @@ import "./data-loader.js";
     .getElementById("buyExamNow")
     ?.addEventListener("click", () => addToCart(true));
 
+  let demoButton = document.getElementById("examDemoButton");
+  if (!demoButton) {
+    const purchasePanel = document.getElementById("examPurchasePanel");
+    const disclaimer = purchasePanel?.querySelector(".vendor-exam-disclaimer");
+    if (purchasePanel) {
+      demoButton = document.createElement("button");
+      demoButton.id = "examDemoButton";
+      demoButton.type = "button";
+      demoButton.className = "btn btn-outline-light w-100";
+      demoButton.innerHTML =
+        '<i class="fa-solid fa-play me-2" aria-hidden="true"></i>Test Engine Demo';
+      disclaimer?.after(demoButton);
+    }
+  }
+
+  const loadTestEnginePopup = async () => {
+    const configUrl = "/js/test-engine-config.js";
+    if (!window.TEST_ENGINE_CONFIG) {
+      await new Promise((resolve, reject) => {
+        const configScript = document.createElement("script");
+        configScript.src = configUrl;
+        configScript.onload = resolve;
+        configScript.onerror = reject;
+        document.head.appendChild(configScript);
+      });
+    }
+    if (!window.openTestEnginePopup) {
+      await new Promise((resolve, reject) => {
+        const popupScript = document.createElement("script");
+        popupScript.src = "/js/test-engine-popup.js";
+        popupScript.onload = resolve;
+        popupScript.onerror = reject;
+        document.head.appendChild(popupScript);
+      });
+    }
+  };
+
+  loadTestEnginePopup()
+    .then(() => {
+      demoButton?.addEventListener("click", (event) => {
+        event.preventDefault();
+        if (window.isTestEngineExam?.(current)) {
+          window.openTestEnginePopup(current, demoButton);
+        } else {
+          status.textContent =
+            "The test engine demo for this exam is coming soon.";
+        }
+      });
+    })
+    .catch(() => {
+      demoButton?.addEventListener("click", () => {
+        status.textContent =
+          "The test engine demo for this exam is coming soon.";
+      });
+    });
+
   const preview = document.getElementById("examCoverPreview");
   document.getElementById("previewExamCover")?.addEventListener("click", () => {
     preview?.showModal();

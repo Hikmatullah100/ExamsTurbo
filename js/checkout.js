@@ -1,0 +1,402 @@
+import { supabaseClient } from "./supabase.js";
+import { PAYPAL_CLIENT_ID } from "./checkout-config.js";
+
+const STORAGE_KEY = "certivault_cart_v1";
+const SUPPORT_EMAIL = "examsturbo@gmail.com";
+const CONFIRM_ERROR =
+  `Your payment could not be confirmed. If money was deducted, please contact ${SUPPORT_EMAIL} with your PayPal receipt.`;
+
+const statusEl = document.getElementById("checkoutStatus");
+const errorEl = document.getElementById("checkoutError");
+const applyCouponButton = document.getElementById("applyCoupon");
+const couponInput = document.getElementById("couponCode");
+const couponMessage = document.getElementById("couponMessage");
+const itemsEl = document.getElementById("checkoutItems");
+const subtotalEl = document.getElementById("checkoutSubtotal");
+const discountRow = document.getElementById("checkoutDiscountRow");
+const discountEl = document.getElementById("checkoutDiscount");
+const totalEl = document.getElementById("checkoutTotal");
+const loadingEl = document.getElementById("paypalLoading");
+const contentEl = document.getElementById("checkoutContent");
+const successEl = document.getElementById("checkoutSuccess");
+
+let cartIds = [];
+let couponCode = "";
+let requestInFlight = false;
+let buttonsRendered = false;
+let buyerApproved = false;
+let createOrderError = "";
+let basePreviewData = null;
+
+function setStatus(message) {
+  statusEl.textContent = message || "";
+}
+
+function setError(message) {
+  errorEl.textContent = message || "";
+  errorEl.hidden = !message;
+}
+
+function centsToMoney(cents) {
+  return `$${(Number(cents) / 100).toFixed(2)}`;
+}
+
+function readCartIds() {
+  try {
+    const stored = JSON.parse(localStorage.getItem(STORAGE_KEY) || "[]");
+    if (!Array.isArray(stored)) return [];
+
+    const ids = [];
+    const seen = new Set();
+
+    for (const item of stored) {
+      if (item && typeof item.id === "string" && item.id.trim() && !seen.has(item.id)) {
+        seen.add(item.id);
+        ids.push(item.id);
+      }
+    }
+
+    return ids;
+  } catch {
+    return [];
+  }
+}
+
+// Order summary hamesha server ke jawab se banti hai, browser ki price se nahi.
+function renderPreview(preview) {
+  itemsEl.replaceChildren();
+
+  for (const item of preview.items || []) {
+    const row = document.createElement("div");
+    row.className = "checkout-item";
+
+    const details = document.createElement("div");
+    const name = document.createElement("h3");
+    name.textContent = item.name;
+
+    const meta = document.createElement("p");
+    meta.textContent = item.code ? item.code : "";
+
+    details.append(name, meta);
+
+    const price = document.createElement("strong");
+    price.textContent = centsToMoney(item.unitPriceCents);
+
+    row.append(details, price);
+    itemsEl.appendChild(row);
+  }
+
+  subtotalEl.textContent = centsToMoney(preview.subtotalCents);
+
+  const discountCents = Number(preview.discountCents) || 0;
+  if (discountRow) discountRow.hidden = discountCents === 0;
+  discountEl.textContent = discountCents > 0 ? `-${centsToMoney(discountCents)}` : "$0.00";
+
+  totalEl.textContent = centsToMoney(preview.totalCents);
+}
+
+function setRequestInFlight(inFlight) {
+  requestInFlight = inFlight;
+  applyCouponButton.disabled = inFlight;
+
+  document.querySelectorAll(".paypal-funding-container").forEach((container) => {
+    container.setAttribute("aria-busy", String(inFlight));
+  });
+}
+
+// Payment pending ho to dobara payment ka rasta band kar do, taake double payment na ho.
+function lockCheckoutAfterPending(message) {
+  const buttons = document.querySelector(".checkout-payment-buttons");
+  const coupon = document.querySelector(".checkout-coupon");
+  if (buttons) buttons.hidden = true;
+  if (coupon) coupon.hidden = true;
+  setError("");
+  setStatus(`${message} Please do not pay again. We will check your payment.`);
+}
+
+async function callFunction(name, body) {
+  const { data, error } = await supabaseClient.functions.invoke(name, { body });
+
+  if (error) {
+    let message = "";
+    try {
+      const responseBody = await error.context?.json();
+      message = responseBody?.error || error.message || "";
+    } catch {
+      message = error.message || "";
+    }
+    throw new Error(message || "Checkout could not be completed.");
+  }
+
+  if (data?.error && data.pending !== true) {
+    throw new Error(data.error);
+  }
+
+  return data;
+}
+
+async function applyCoupon() {
+  setError("");
+  couponMessage.textContent = "";
+
+  if (!cartIds.length) {
+    couponMessage.textContent = "Your cart is empty.";
+    return;
+  }
+
+  const enteredCode = couponInput.value.trim();
+
+  // Khali box = coupon hatana. Server ko bulane ki zaroorat nahi.
+  if (!enteredCode) {
+    couponCode = "";
+    if (basePreviewData) renderPreview(basePreviewData);
+    return;
+  }
+
+  setRequestInFlight(true);
+
+  try {
+    const preview = await callFunction("paypal-create-order", {
+      items: cartIds.map((id) => ({ id })),
+      coupon: enteredCode,
+      preview: true,
+    });
+
+    if (preview.couponApplied) {
+      couponCode = enteredCode.toUpperCase();
+      couponMessage.textContent = "Coupon applied.";
+    } else {
+      couponCode = "";
+      couponMessage.textContent = "Coupon not valid";
+    }
+
+    renderPreview(preview);
+  } catch (error) {
+    setError(error.message || "Coupon could not be applied.");
+  } finally {
+    setRequestInFlight(false);
+  }
+}
+
+function loadPayPalSdk() {
+  if (window.paypal) return Promise.resolve(window.paypal);
+
+  if (!PAYPAL_CLIENT_ID) {
+    return Promise.reject(new Error("Payment options are not configured yet."));
+  }
+
+  return new Promise((resolve, reject) => {
+    const script = document.createElement("script");
+    script.src =
+      "https://www.paypal.com/sdk/js" +
+      `?client-id=${encodeURIComponent(PAYPAL_CLIENT_ID)}` +
+      "&currency=USD&intent=capture&components=buttons" +
+      "&enable-funding=paylater,card";
+    script.onload = () => resolve(window.paypal);
+    script.onerror = () => reject(new Error("PayPal could not be loaded."));
+    document.head.appendChild(script);
+  });
+}
+
+async function renderFundingButton(paypal, fundingSource, containerId) {
+  const container = document.getElementById(containerId);
+  if (!container) return;
+
+  const button = paypal.Buttons({
+    fundingSource,
+    style: {
+      layout: "vertical",
+      shape: "rect",
+      height: 48,
+      label: "pay",
+    },
+    onClick: (_data, actions) => {
+      if (!cartIds.length) return actions.reject();
+      if (requestInFlight) return actions.reject();
+      buyerApproved = false;
+      createOrderError = "";
+      setError("");
+      setStatus("");
+      return actions.resolve();
+    },
+    createOrder: async () => {
+      setRequestInFlight(true);
+      setError("");
+      createOrderError = "";
+
+      try {
+        const result = await callFunction("paypal-create-order", {
+          items: cartIds.map((id) => ({ id })),
+          coupon: couponCode,
+        });
+
+        if (!result?.id) {
+          throw new Error("PayPal could not create the order.");
+        }
+
+        return result.id;
+      } catch (error) {
+        createOrderError = error.message || "The payment could not be started.";
+        throw error;
+      } finally {
+        setRequestInFlight(false);
+      }
+    },
+    onApprove: async (approval) => {
+      buyerApproved = true;
+      setRequestInFlight(true);
+      setStatus("Confirming your payment...");
+      setError("");
+
+      try {
+        const result = await callFunction("paypal-capture-order", {
+          orderID: approval.orderID,
+        });
+
+        if (result.pending) {
+          lockCheckoutAfterPending(result.error || "Your payment is pending review.");
+          return;
+        }
+
+        if (!result.success) {
+          setStatus("");
+          setError(CONFIRM_ERROR);
+          return;
+        }
+
+        localStorage.removeItem(STORAGE_KEY);
+        window.CertiCart?.render();
+
+        document.getElementById("successOrderId").textContent = result.orderId;
+        contentEl.hidden = true;
+        successEl.hidden = false;
+        setStatus("Payment confirmed.");
+      } catch (error) {
+        setStatus("");
+        setError(CONFIRM_ERROR);
+      } finally {
+        setRequestInFlight(false);
+      }
+    },
+    onCancel: () => {
+      buyerApproved = false;
+      setStatus("Payment was cancelled. You have not been charged.");
+    },
+    onError: (error) => {
+      if (!buyerApproved) {
+        const detail = createOrderError || error?.message || "";
+        setError(
+          detail
+            ? `The payment could not be started. ${detail} You have not been charged.`
+            : "The payment could not be started. You have not been charged.",
+        );
+      } else {
+        setError(CONFIRM_ERROR);
+      }
+    },
+  });
+
+  if (!button.isEligible()) {
+    container.hidden = true;
+    return;
+  }
+
+  container.hidden = false;
+  await button.render(`#${containerId}`);
+}
+
+async function initializePayPal() {
+  if (buttonsRendered || !cartIds.length) return;
+
+  let paypal;
+  try {
+    paypal = await loadPayPalSdk();
+  } catch (error) {
+    loadingEl.textContent = error.message || "PayPal could not be loaded.";
+    return;
+  }
+
+  loadingEl.hidden = true;
+
+  const buttons = [
+    [paypal.FUNDING.PAYPAL, "paypalButtonContainer"],
+    [paypal.FUNDING.PAYLATER, "payLaterButtonContainer"],
+    [paypal.FUNDING.CARD, "cardButtonContainer"],
+  ];
+
+  // Har button alag try/catch me: ek fail ho to baqi phir bhi nazar aayen.
+  for (const [fundingSource, containerId] of buttons) {
+    try {
+      await renderFundingButton(paypal, fundingSource, containerId);
+    } catch (error) {
+      console.error(`PayPal button failed (${containerId}):`, error);
+    }
+  }
+
+  buttonsRendered = true;
+}
+
+async function initializeCheckout() {
+  const { data } = await supabaseClient.auth.getSession();
+
+  if (!data.session) {
+    window.location.replace("login/?next=checkout.html");
+    return;
+  }
+
+  document.getElementById("checkoutEmail").textContent = data.session.user.email || "";
+
+  cartIds = readCartIds();
+  applyCouponButton.addEventListener("click", applyCoupon);
+
+  couponInput.addEventListener("input", () => {
+    couponCode = "";
+    couponMessage.textContent = "";
+    if (basePreviewData) renderPreview(basePreviewData);
+  });
+
+  if (!cartIds.length) {
+    setStatus("Your cart is empty.");
+    loadingEl.textContent = "Your cart is empty.";
+    applyCouponButton.disabled = true;
+    return;
+  }
+
+  setRequestInFlight(true);
+
+  try {
+    const preview = await callFunction("paypal-create-order", {
+      items: cartIds.map((id) => ({ id })),
+      preview: true,
+    });
+
+    basePreviewData = preview;
+    renderPreview(preview);
+  } catch (error) {
+    errorEl.replaceChildren();
+    errorEl.hidden = false;
+
+    const message = document.createElement("span");
+    message.textContent = error.message || "Could not load the order.";
+    errorEl.appendChild(message);
+
+    if (error.message === "One or more exams are unavailable.") {
+      const link = document.createElement("a");
+      link.href = "vendors.html";
+      link.textContent = " Return to vendors";
+      errorEl.appendChild(link);
+    }
+
+    loadingEl.textContent = "Payment options are unavailable.";
+    applyCouponButton.disabled = true;
+    return;
+  } finally {
+    setRequestInFlight(false);
+  }
+
+  await initializePayPal();
+}
+
+document.getElementById("currentYear").textContent = String(new Date().getFullYear());
+
+initializeCheckout();
