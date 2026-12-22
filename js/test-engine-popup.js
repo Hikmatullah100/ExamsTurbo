@@ -124,7 +124,7 @@
               <li>Use on any device</li>
             </ul>
             <button class="btn btn-orange test-engine-demo" type="button">Try Free Demo</button>
-            <button class="btn btn-outline-light test-engine-add" type="button" data-product="engine">Add to Cart</button>
+            <button class="btn btn-outline-light" type="button" data-product="engine" disabled>Coming soon</button>
           </article>
           <article class="test-engine-card test-engine-value">
             <span class="test-engine-badge">Best value</span>
@@ -137,7 +137,7 @@
               <li>Full Exam Simulator access</li>
               <li>Maximum preparation value</li>
             </ul>
-            <button class="btn btn-orange test-engine-add" type="button" data-product="bundle">Add to Cart</button>
+            <button class="btn btn-orange" type="button" data-product="bundle" disabled>Coming soon</button>
           </article>
         </div>
       </div>`;
