@@ -67,7 +67,7 @@
     if (!exam) return;
     if (!isEngineExam(exam)) {
       const status = document.getElementById("vendorExamActionStatus");
-      if (status) status.textContent = "The test engine demo for this exam is coming soon.";
+      if (status) status.textContent = "The Exam Simulator for this exam is coming soon.";
       return;
     }
 
@@ -77,7 +77,7 @@
     const saving = pdfPrice + enginePrice - bundlePrice;
     const examName = exam.examTitle || exam.name || "Exam";
     const questionCount = exam.questionCount || "Practice questions";
-    const vendorSlug = String(exam.vendorId || exam.vendorSlug || "").trim();
+    let vendorSlug = String(exam.vendorId || exam.vendorSlug || "").trim();
     let examSlug = String(exam.examSlug || exam.slug || "").trim();
     if (!examSlug) {
       const idParts = normalizedExamId(exam.id).split("/");
@@ -116,7 +116,7 @@
           <article class="test-engine-card test-engine-popular">
             <span class="test-engine-badge">Most popular</span>
             <div class="test-engine-icon"><i class="fa-solid fa-gauge-high" aria-hidden="true"></i></div>
-            <h3>Test Engine</h3>
+            <h3>Exam Simulator</h3>
             <div class="test-engine-price">${money(enginePrice)}</div>
             <ul>
               <li>Practice, rapid and exam modes with timer</li>
@@ -129,12 +129,12 @@
           <article class="test-engine-card test-engine-value">
             <span class="test-engine-badge">Best value</span>
             <div class="test-engine-icon"><i class="fa-solid fa-layer-group" aria-hidden="true"></i></div>
-            <h3>PDF + Test Engine</h3>
+            <h3>PDF + Exam Simulator</h3>
             <div class="test-engine-price">${money(bundlePrice)}</div>
             <p class="test-engine-saving">Save ${money(saving)} compared to buying separately</p>
             <ul>
               <li>PDF study guide</li>
-              <li>Full test engine access</li>
+              <li>Full Exam Simulator access</li>
               <li>Maximum preparation value</li>
             </ul>
             <button class="btn btn-orange test-engine-add" type="button" data-product="bundle">Add to Cart</button>
@@ -165,8 +165,8 @@
         const productType = button.dataset.product;
         const names = {
           pdf: `${examName} - PDF Study Guide`,
-          engine: `${examName} - Test Engine`,
-          bundle: `${examName} - PDF + Test Engine`,
+          engine: `${examName} - Exam Simulator`,
+          bundle: `${examName} - PDF + Exam Simulator`,
         };
         const prices = { pdf: pdfPrice, engine: enginePrice, bundle: bundlePrice };
         if (window.CertiCart?.add) {

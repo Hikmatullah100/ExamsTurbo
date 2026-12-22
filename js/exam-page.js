@@ -224,7 +224,7 @@ import "./data-loader.js";
       demoButton.type = "button";
       demoButton.className = "btn btn-outline-light w-100";
       demoButton.innerHTML =
-        '<i class="fa-solid fa-play me-2" aria-hidden="true"></i>Test Engine Demo';
+        '<i class="fa-solid fa-play me-2" aria-hidden="true"></i>Exam Simulator';
       disclaimer?.after(demoButton);
     }
   }
@@ -259,14 +259,14 @@ import "./data-loader.js";
           window.openTestEnginePopup(current, demoButton);
         } else {
           status.textContent =
-            "The test engine demo for this exam is coming soon.";
+            "The Exam Simulator for this exam is coming soon.";
         }
       });
     })
     .catch(() => {
       demoButton?.addEventListener("click", () => {
         status.textContent =
-          "The test engine demo for this exam is coming soon.";
+          "The Exam Simulator for this exam is coming soon.";
       });
     });
 
