@@ -1,0 +1,15 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Redirecting to Test Engine | ExamsTurbo</title>
+    <meta http-equiv="refresh" content="0; url=/engine/" />
+  </head>
+  <body>
+    <p><a href="/engine/">Continue to the Test Engine</a></p>
+    <script>
+      window.location.replace(`/engine/${window.location.search}${window.location.hash}`);
+    </script>
+  </body>
+</html>

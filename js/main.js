@@ -45,7 +45,9 @@
       .replace(/-+/g, "-")
       .replace(/^-|-$/g, "");
   const examPageRoute = (exam) =>
-    window.ExamRoutes?.pagePath(exam, vendors) || "";
+    window.ExamRoutes?.localPagePath(exam) ||
+    window.ExamRoutes?.pagePath(exam, vendors) ||
+    "";
   const certificationCategories = window.CERTIFICATION_CATEGORIES || [];
   const initialSearch = new URLSearchParams(window.location.search).get("q");
   if (initialSearch) search.value = initialSearch;

@@ -96,6 +96,18 @@
       : "";
   };
 
+  const localPagePath = (exam) => {
+    if (
+      typeof window !== "undefined" &&
+      /^(localhost|127\.0\.0\.1)$/i.test(window.location.hostname)
+    ) {
+      return exam?.id
+        ? `/exam-template.html?exam=${encodeURIComponent(exam.id)}`
+        : "";
+    }
+    return "";
+  };
+
   const legacySlugs = (exam, vendor) => {
     const oldSourceSlug = slugify(exam?.sourceSlug || exam?.slug || exam?.id);
     const oldCodeSlug = slugify(exam?.examCode || exam?.code);
@@ -115,6 +127,7 @@
     examSlug,
     assignExamSlugs,
     pagePath,
+    localPagePath,
     legacySlugs,
   };
   if (typeof window !== "undefined") window.ExamRoutes = routes;

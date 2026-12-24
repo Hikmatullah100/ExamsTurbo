@@ -4,7 +4,9 @@
     : { benefits: [] };
   const DEFAULT_EXAM_COVER = "/assets/exam-covers/aace-psp.jpeg";
   const examRoute = (exam) =>
-    window.ExamRoutes?.pagePath(exam, window.VENDORS || []) || "";
+    window.ExamRoutes?.localPagePath(exam) ||
+    window.ExamRoutes?.pagePath(exam, window.VENDORS || []) ||
+    "";
 
   // Static fallback data (agar Supabase se exams na aayen)
   let EXAMS = [

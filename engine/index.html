@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#071A2F" />
+    <title>Test Engine | ExamsTurbo</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Anton&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet" />
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" rel="stylesheet" />
+    <link rel="stylesheet" href="/css/style.css" />
+    <link rel="stylesheet" href="/css/engine.css" />
+    <link rel="icon" type="image/png" href="/assets/images/exams-turbo-icon.png" />
+  </head>
+  <body class="engine-page">
+    <main class="engine-shell">
+      <aside class="engine-left" id="engineLeft">
+        <a class="engine-brand" href="/" aria-label="ExamsTurbo home">
+          <span class="brand-mark"><img src="/assets/images/exams-turbo-icon.png" alt="" /></span>
+          <span><span class="brand-exams">EXAMS</span><span class="brand-turbo">TURBO</span></span>
+        </a>
+        <div class="engine-vendor" id="engineVendor">Loading vendor...</div>
+        <h1 id="engineExamName">Loading exam...</h1>
+        <div class="engine-code-row">
+          <span id="engineExamCode">Exam</span>
+          <span class="engine-count" id="engineQuestionCount">0 Questions</span>
+        </div>
+        <div class="engine-picker" id="enginePicker">
+          <label for="engineExamPicker">Choose an exam</label>
+          <select id="engineExamPicker" class="form-select">
+            <option value="">Loading exams...</option>
+          </select>
+        </div>
+        <img id="engineCover" class="engine-cover" src="/assets/exam-covers/aace-psp.jpeg" alt="Exam preparation cover" />
+      </aside>
+
+      <section class="engine-right">
+        <div class="engine-topbar">
+          <a id="engineExit" href="/"><i class="fa-solid fa-arrow-left-long"></i> Exit</a>
+        </div>
+        <div id="engineStatus" class="engine-status" role="status" aria-live="polite"></div>
+        <div id="engineSetup" class="engine-screen">
+          <div class="engine-heading">
+            <div class="engine-kicker">TEST ENGINE</div>
+            <h2>Choose a Mode</h2>
+            <div id="enginePriceSummary" class="text-secondary small"></div>
+            <div id="engineAccessStatus" class="text-secondary small"></div>
+          </div>
+          <div class="engine-mode-grid" role="radiogroup" aria-label="Question mode">
+            <button type="button" class="engine-mode-card active" data-mode="rapid" role="radio" aria-checked="true">
+              <span class="engine-mode-icon"><i class="fa-solid fa-bolt"></i></span>
+              <span><strong>Rapid</strong><small>Read questions with answers and explanations.</small></span>
+              <i class="fa-solid fa-chevron-right"></i>
+            </button>
+            <button type="button" class="engine-mode-card" data-mode="practice" role="radio" aria-checked="false">
+              <span class="engine-mode-icon"><i class="fa-solid fa-list-check"></i></span>
+              <span><strong>Practice</strong><small>Choose an answer, then check it immediately.</small></span>
+              <i class="fa-solid fa-chevron-right"></i>
+            </button>
+            <button type="button" class="engine-mode-card" data-mode="exam" role="radio" aria-checked="false">
+              <span class="engine-mode-icon"><i class="fa-solid fa-stopwatch"></i></span>
+              <span><strong>Exam</strong><small>Timed questions, score and answer review.</small></span>
+              <i class="fa-solid fa-chevron-right"></i>
+            </button>
+          </div>
+
+          <section class="engine-options" aria-labelledby="engineOptionsTitle">
+            <h3 id="engineOptionsTitle">Options</h3>
+            <div class="engine-option-grid">
+              <label>From question
+                <input id="engineFrom" type="number" min="1" value="1" />
+              </label>
+              <label>To question
+                <input id="engineTo" type="number" min="1" value="5" />
+              </label>
+              <label>Passing %
+                <input id="enginePassing" type="number" min="1" max="100" value="70" />
+              </label>
+            </div>
+          </section>
+
+          <div class="engine-actions">
+            <button type="button" class="btn engine-start" id="engineStart"><i class="fa-solid fa-play"></i> Start Quiz</button>
+            <a class="btn engine-access" id="engineAccessLink" href="/checkout.html"><i class="fa-solid fa-lock"></i> Get Full Access</a>
+          </div>
+        </div>
+
+        <div id="engineQuiz" class="engine-screen" hidden>
+          <div class="engine-quiz-head">
+            <div>
+              <div class="engine-kicker" id="engineQuizMode">PRACTICE</div>
+              <h2 id="engineQuizTitle">Question</h2>
+            </div>
+            <div class="engine-timer" id="engineTimer" hidden><i class="fa-solid fa-clock"></i><span>90:00</span></div>
+          </div>
+          <div id="engineProgress" class="engine-progress"></div>
+          <article id="engineQuestionCard" class="engine-question-card"></article>
+          <div id="engineQuizActions" class="engine-quiz-actions"></div>
+        </div>
+
+        <div id="engineResult" class="engine-screen" hidden>
+          <div class="engine-result-summary" id="engineResultSummary"></div>
+          <div id="engineReview" class="engine-review"></div>
+          <div class="engine-actions engine-result-actions">
+            <button type="button" class="btn engine-start" id="engineRestart"><i class="fa-solid fa-rotate-right"></i> Restart</button>
+            <a class="btn engine-access" id="engineResultAccess" href="/checkout.html"><i class="fa-solid fa-lock"></i> Get Full Access</a>
+          </div>
+        </div>
+      </section>
+    </main>
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="/js/test-engine-config.js"></script>
+    <script type="module" src="/js/engine.js"></script>
+  </body>
+</html>

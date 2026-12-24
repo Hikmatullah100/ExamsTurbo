@@ -176,6 +176,14 @@ function normalizeExam(row, vendorsById) {
   if (!Number.isFinite(normalPrice) || normalPrice < 0) {
     throw new Error(`Published exam ${id} has an invalid price.`);
   }
+  for (const name of ["simulator_price", "bundle_price"]) {
+    if (row[name] !== null && row[name] !== undefined && row[name] !== "") {
+      const value = Number(row[name]);
+      if (!Number.isFinite(value) || value < 0) {
+        throw new Error(`Published exam ${id} has an invalid ${name}.`);
+      }
+    }
+  }
   // A discount counts only if it is > 0 and below the normal price (same rule as the website and the payment function).
   const sale =
     row.sale_price === null || row.sale_price === undefined || row.sale_price === ""
@@ -205,6 +213,8 @@ function normalizeExam(row, vendorsById) {
         "2026",
     ),
     price,
+    simulatorPrice: row.simulator_price,
+    bundlePrice: row.bundle_price,
     originalPrice,
     accessType: String(row.access_type || "Instant Access"),
     coverImage: assetUrl(
@@ -367,10 +377,12 @@ function pageHtml(exam, content, options = {}) {
             <p class="vendor-exam-access"><i class="fa-solid fa-bolt"></i><span>${escapeHtml(exam.accessType)}</span></p>
             <button class="btn btn-orange w-100" id="buyExamNow" type="button"${isTemplate ? " disabled" : ""}>${isTemplate ? "Loading..." : `Buy Now for ${price}`}</button>
             <button class="btn btn-outline-light w-100" id="addExamToCart" type="button"${isTemplate ? " disabled" : ""}><i class="fa-solid fa-cart-plus me-2"></i>Add to Cart</button>
+            <button class="btn btn-outline-light w-100" id="examDemoButton" type="button"><i class="fa-solid fa-play me-2"></i>Exam Simulator</button>
             <p class="vendor-exam-disclaimer">Independent educational resource. Payment is processed through the existing cart checkout.</p>
             <div class="vendor-exam-action-status" id="vendorExamActionStatus" role="status" aria-live="polite"></div>
           </aside>
         </div>
+        <section id="examProductOptions" class="exam-product-options" aria-label="Study options"></section>
         <article class="vendor-exam-article" id="vendorExamArticle">${isTemplate ? "" : renderArticle(exam.article)}</article>
       </section>
     </main>

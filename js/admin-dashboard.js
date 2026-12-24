@@ -6,6 +6,7 @@ import { initExamReviews } from "./exam-reviews.js";
 import { initContactMessages } from "./contact-messages.js";
 import { initDashboard } from "./dashboard.js";
 import { initOrders } from "./orders.js";
+import { initQuestionsAdmin } from "./admin-questions.js";
 
 const $ = (id) => document.getElementById(id);
 const esc = (value) =>
@@ -101,6 +102,8 @@ const SECTIONS = [
       { name: "detail_description", label: "Detail description", type: "textarea", rows: 4 },
       { name: "question_count", label: "Question count", type: "text", hint: "For example 120+ Questions." },
       { name: "price", label: "Price ($)", type: "number", required: true, min: 0 },
+      { name: "simulator_price", label: "Simulator price ($)", type: "number", min: 0, hint: "Optional. Leave empty to use the configured default of $60." },
+      { name: "bundle_price", label: "Bundle price ($)", type: "number", min: 0, hint: "Optional. Leave empty to use the configured default of $65." },
       { name: "sale_price", label: "Discount price ($)", type: "number", min: 0, hint: "Optional. Must be lower than the Price. The website shows the old price crossed out and charges this price. Leave empty for no discount." },
       { name: "updated_year", label: "Updated date", type: "monthyear", hint: "Pick a date from the calendar or press Today. It is saved as Day Month Year, for example 28 November 2026." },
       { name: "access_type", label: "Access type", type: "text", hint: "If empty, defaults to Instant Access." },
@@ -250,11 +253,16 @@ const NAV = [
   { key: "orders", label: "Orders" },
   ...SECTIONS.slice(0, 2),
   { key: "exam_content", label: "Exam Content" },
+  { key: "questions", label: "Questions" },
+  { key: "engine_access", label: "Test Engine Access" },
   { key: "exam_reviews", label: "Customer Reviews" },
   { key: "contact_messages", label: "Contact Messages" },
   ...SECTIONS.slice(2),
 ];
 let activeKey = "dashboard";
+let questionsInitialized = false;
+let questionsInitializing = false;
+let engineAccessInitialized = false;
 const examContent = initExamContent({ sb, bucket: BUCKET });
 const examReviews = initExamReviews({ sb });
 const contactMessages = initContactMessages({ sb });
@@ -353,6 +361,61 @@ async function selectSection(key) {
     .querySelectorAll("#adminNav [data-section]")
     .forEach((b) => b.classList.toggle("active", b.dataset.section === key));
 
+  $("viewQuestions").hidden = true;
+  $("viewEngineAccess").hidden = true;
+
+  if (key === "questions") {
+    $("viewSection").hidden = true;
+    examContent.close();
+    examReviews.close();
+    contactMessages.close();
+    dashboard.close();
+    orders.close();
+    $("sectionTitle").textContent = "Questions";
+    $("sectionHint").textContent = "Manage test engine questions, imports and demo settings.";
+    $("addNew").hidden = true;
+    $("viewQuestions").hidden = false;
+
+    if (!questionsInitialized && !questionsInitializing) {
+      questionsInitializing = true;
+      try {
+        await initQuestionsAdmin($("viewQuestions"));
+        questionsInitialized = true;
+      } catch (error) {
+        questionsInitialized = false;
+        $("viewQuestions").innerHTML = `
+          <div class="adm-card p-3">
+            <div class="small text-warning mb-2">Questions could not load: ${esc(error.message || error)}</div>
+            <button type="button" class="btn btn-sm btn-outline-light" id="aqRetry">Retry</button>
+          </div>`;
+        $("aqRetry").addEventListener("click", () => selectSection("questions"), { once: true });
+      } finally {
+        questionsInitializing = false;
+      }
+    }
+    return;
+  }
+
+  if (key === "engine_access") {
+    $("viewSection").hidden = true;
+    examContent.close();
+    examReviews.close();
+    contactMessages.close();
+    dashboard.close();
+    orders.close();
+    $("sectionTitle").textContent = "Test Engine Access";
+    $("sectionHint").textContent = "Grant and manage 3-month exam access.";
+    $("addNew").hidden = true;
+    $("viewEngineAccess").hidden = false;
+    if (!engineAccessInitialized) {
+      engineAccessInitialized = true;
+      initEngineAccess();
+    } else {
+      loadEngineAccess();
+    }
+    return;
+  }
+
   if (key === "exam_content") {
     $("viewSection").hidden = true;
     examReviews.close();
@@ -409,6 +472,103 @@ async function selectSection(key) {
   $("sectionHint").textContent = section.hint;
   $("addNew").hidden = !section.canCreate;
   await loadRows();
+}
+
+function formatAccessDate(value) {
+  return value ? new Date(value).toLocaleString() : "—";
+}
+
+async function loadEngineAccessExams() {
+  const select = $("engineAccessExam");
+  select.replaceChildren(new Option("Select an exam", ""));
+  const { data, error } = await sb
+    .from("exams")
+    .select("id,name,exam_code")
+    .eq("is_published", true)
+    .order("name");
+  if (error) {
+    $("engineAccessMessage").textContent = `Exams could not be loaded: ${error.message}`;
+    return;
+  }
+  (data || []).forEach((exam) =>
+    select.append(new Option([exam.exam_code, exam.name].filter(Boolean).join(": "), exam.id)),
+  );
+}
+
+async function loadEngineAccess() {
+  $("engineAccessEmpty").hidden = true;
+  $("engineAccessRows").innerHTML =
+    '<tr><td colspan="6" class="text-secondary text-center">Loading access...</td></tr>';
+  const { data, error } = await sb.rpc("engine_list_access");
+  if (error) {
+    $("engineAccessRows").innerHTML = "";
+    $("engineAccessEmpty").hidden = false;
+    $("engineAccessEmpty").textContent = `Access could not be loaded: ${error.message}`;
+    return;
+  }
+  const rows = data || [];
+  $("engineAccessEmpty").hidden = rows.length > 0;
+  $("engineAccessRows").innerHTML = rows.map((row) => `
+    <tr>
+      <td>${esc(row.customer_email || "Unknown")}</td>
+      <td>${esc(row.exam_name || row.exam_id)}</td>
+      <td>${esc(formatAccessDate(row.starts_at))}</td>
+      <td>${esc(formatAccessDate(row.expires_at))}</td>
+      <td>${esc(row.status)}</td>
+      <td class="text-end">
+        ${row.status === "Active"
+          ? `<button type="button" class="btn btn-sm btn-outline-danger" data-revoke-access="${esc(row.access_id)}">Revoke</button>`
+          : "—"}
+      </td>
+    </tr>`).join("");
+}
+
+function initEngineAccess() {
+  $("engineAccessGrant").addEventListener("click", async () => {
+    const email = $("engineAccessEmail").value.trim();
+    const examId = $("engineAccessExam").value;
+    if (!email) {
+      $("engineAccessMessage").textContent = "Enter a customer email.";
+      return;
+    }
+    if (!examId) {
+      $("engineAccessMessage").textContent = "Select an exam.";
+      return;
+    }
+    $("engineAccessGrant").disabled = true;
+    $("engineAccessMessage").textContent = "Granting access...";
+    const { error } = await sb.rpc("engine_grant_access_by_email", {
+      p_email: email,
+      p_exam_id: examId,
+    });
+    $("engineAccessGrant").disabled = false;
+    if (error) {
+      $("engineAccessMessage").textContent = error.message;
+      return;
+    }
+    $("engineAccessEmail").value = "";
+    $("engineAccessMessage").textContent = "3-month access granted.";
+    await loadEngineAccess();
+  });
+
+  $("engineAccessRows").addEventListener("click", async (event) => {
+    const button = event.target.closest("[data-revoke-access]");
+    if (!button) return;
+    if (!confirm("Revoke this customer's Test Engine access?")) return;
+    button.disabled = true;
+    const { error } = await sb.rpc("engine_revoke_access", {
+      p_access_id: button.dataset.revokeAccess,
+    });
+    if (error) {
+      $("engineAccessMessage").textContent = error.message;
+      return;
+    }
+    $("engineAccessMessage").textContent = "Access revoked.";
+    await loadEngineAccess();
+  });
+
+  loadEngineAccessExams();
+  loadEngineAccess();
 }
 
 /* ---------------- table ---------------- */
@@ -650,7 +810,30 @@ $("recordForm").addEventListener("submit", async (event) => {
   feedback.textContent = "Saving...";
   saveBtn.disabled = true;
   try {
+    if (section.key === "exams") {
+      for (const name of ["simulator_price", "bundle_price"]) {
+        const input = $(`f_${name}`);
+        if (input?.validity.badInput) {
+          throw new Error(name === "simulator_price"
+            ? "Simulator price must be a valid number."
+            : "Bundle price must be a valid number.");
+        }
+      }
+    }
     const payload = collect();
+    if (section.key === "exams") {
+      for (const name of ["simulator_price", "bundle_price"]) {
+        if (
+          payload[name] !== null &&
+          payload[name] !== undefined &&
+          (!Number.isFinite(payload[name]) || payload[name] < 0)
+        ) {
+          throw new Error(name === "simulator_price"
+            ? "Simulator price must be a valid number that is 0 or greater."
+            : "Bundle price must be a valid number that is 0 or greater.");
+        }
+      }
+    }
     if (
       section.key === "exams" &&
       payload.sale_price !== null &&

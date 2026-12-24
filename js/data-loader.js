@@ -73,6 +73,8 @@ function toExam(row) {
     questionCount: row.question_count || "",
     updatedYear: row.updated_year || "2026",
     price: row.price,
+    simulatorPrice: row.simulator_price,
+    bundlePrice: row.bundle_price,
     formats: row.formats || [],
     accessType: row.access_type || "Instant Access",
     coverImage: rootAssetUrl(row.cover_image, defaultCover),
