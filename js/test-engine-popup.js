@@ -1,6 +1,5 @@
 (() => {
   const config = window.TEST_ENGINE_CONFIG || {};
-  const engineExams = new Set((config.ENGINE_EXAMS || []).map((value) => String(value).toLowerCase()));
   const popups = [];
   let previousBodyOverflow = "";
 
@@ -11,10 +10,6 @@
     );
   const money = (value) => `$${Number(value).toFixed(2)}`;
   const normalizedExamId = (value) => String(value || "").replace(/^\/+|\/+$/g, "").toLowerCase();
-
-  function isEngineExam(exam) {
-    return engineExams.has(normalizedExamId(exam.id));
-  }
 
   function lockPage() {
     if (popups.length === 1) previousBodyOverflow = document.body.style.overflow;
@@ -63,13 +58,12 @@
     popup.returnFocus?.focus();
   }
 
+  function isEngineExam() {
+    return true;
+  }
+
   function openPopup(exam, returnFocus) {
     if (!exam) return;
-    if (!isEngineExam(exam)) {
-      const status = document.getElementById("vendorExamActionStatus");
-      if (status) status.textContent = "The Exam Simulator for this exam is coming soon.";
-      return;
-    }
 
     const pdfPrice = Number(exam.price);
     const enginePrice = Number(config.ENGINE_PRICE || 60);
@@ -156,7 +150,7 @@
     });
 
     overlay.querySelector(".test-engine-demo").addEventListener("click", () => {
-      const url = `${config.ENGINE_BASE_URL || "https://testengine-platform.vercel.app"}/engine/${encodeURIComponent(config.SITE_SLUG || "examsturbo")}/${encodeURIComponent(vendorSlug)}/${encodeURIComponent(examSlug)}`;
+      const url = `/engine/?exam=${encodeURIComponent(exam.id)}&v=20261225-0454`;
       window.open(url, "_blank", "noopener");
     });
 

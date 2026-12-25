@@ -316,8 +316,10 @@ async function renderQuestion() {
         else if (selected) state += " wrong";
       }
       const inputType = question.type === "multiple" ? "checkbox" : "radio";
+      const locked = (selectedMode === "practice" && checked[question.id]) ||
+        (selectedMode === "exam" && checked[question.id]);
       return `<label class="engine-option${state}">
-        <input type="${inputType}" name="answer-${question.id}" value="${esc(option.id)}" ${selected ? "checked" : ""} ${selectedMode === "exam" && checked[question.id] ? "disabled" : ""} />
+        <input type="${inputType}" name="answer-${question.id}" value="${esc(option.id)}" ${selected ? "checked" : ""} ${locked ? "disabled" : ""} />
         <span>${esc(option.option_text)}</span>
       </label>`;
     }).join("")}</div>`;
@@ -374,20 +376,19 @@ function renderQuizActions(question) {
     actions.append(check);
   }
 
-  if (selectedMode === "rapid" || selectedMode === "exam") {
-    const next = elButton(quizIndex === quizQuestions.length - 1 ? "Finish" : "Next", "btn engine-start");
-    next.addEventListener("click", () => nextQuestion(question));
-    actions.append(next);
-  }
-
-  if (quizIndex > 0) {
-    const previous = elButton("Previous", "btn engine-access");
-    previous.addEventListener("click", () => {
+  const previous = elButton("Previous", "btn engine-access");
+  previous.disabled = quizIndex === 0;
+  previous.addEventListener("click", () => {
+    if (quizIndex > 0) {
       quizIndex -= 1;
       renderQuestion();
-    });
-    actions.append(previous);
-  }
+    }
+  });
+  actions.append(previous);
+
+  const next = elButton(quizIndex === quizQuestions.length - 1 ? "Finish" : "Next", "btn engine-start");
+  next.addEventListener("click", () => nextQuestion(question));
+  actions.append(next);
 }
 
 function elButton(text, className) {

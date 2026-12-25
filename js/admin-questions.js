@@ -4,9 +4,22 @@ import { supabaseClient as db } from "./supabase.js";
 
 const DEMO_LIMIT = 5;
 const LETTERS = ["a", "b", "c", "d", "e", "f"];
+const PDFJS_VERSION = "4.10.38";
+const PDFJS_CDN = `https://cdn.jsdelivr.net/npm/pdfjs-dist@${PDFJS_VERSION}/build`;
+const optionLetter = (index) => {
+  let n = index + 1;
+  let label = "";
+  while (n > 0) {
+    n--;
+    label = String.fromCharCode(65 + (n % 26)) + label;
+    n = Math.floor(n / 26);
+  }
+  return label;
+};
+const optionKey = (index) => `option_${optionLetter(index).toLowerCase()}`;
 const TYPES = ["single", "multiple", "self_check"];
 const COLUMNS = [
-  "topic", "type", "question_text", ...LETTERS.map((l) => `option_${l}`),
+  "topic", "type", "question_text", ...Array.from({ length: 8 }, (_, i) => optionKey(i)),
   "correct", "explanation", "is_demo", "question_images", "text_after_images", "explanation_images",
 ];
 
@@ -56,9 +69,11 @@ export function readQuestions(text) {
     const images = list("question_images");
     const explanationImages = list("explanation_images");
     const demo = get("is_demo").toLowerCase();
-    const correct = get("correct").toUpperCase().split("|").map((s) => s.trim()).filter(Boolean);
-    const options = LETTERS
-      .map((l) => ({ letter: l.toUpperCase(), text: get(`option_${l}`) }))
+    const correct = get("correct").toUpperCase().split(/[|,]/).map((s) => s.trim()).filter(Boolean);
+    const optionNames = names
+      .filter((name) => /^option_[a-z]+$/.test(name));
+    const options = optionNames
+      .map((name) => ({ letter: name.replace("option_", "").toUpperCase(), text: get(name) }))
       .filter((o) => o.text);
 
     if (!topic) problems.push("topic is empty");
@@ -170,6 +185,7 @@ export async function initQuestionsAdmin(root) {
         <div class="col-12" id="aqFormOptionsWrap">
           <div class="form-label">Options</div>
           <div id="aqFormOptions" class="row g-2"></div>
+          <button type="button" class="btn btn-sm btn-outline-secondary mt-2" id="aqAddOption">Add option</button>
         </div>
         <div class="col-12">
           <label class="form-label" for="aqFormExplanation">Explanation</label>
@@ -213,6 +229,17 @@ export async function initQuestionsAdmin(root) {
       <button class="btn btn-sm btn-primary" type="button" id="aqImport" disabled>Import</button>
       <div class="small mt-2" id="aqMessage" role="status" style="white-space:pre-line"></div>
     </div></div>
+    <div class="card mb-3"><div class="card-body">
+      <label class="form-label" for="aqPdfFile">PDF question bank</label>
+      <input class="form-control mb-2" type="file" id="aqPdfFile" accept="application/pdf,.pdf" disabled>
+      <div class="progress mb-2" id="aqPdfProgressWrap" hidden>
+        <div class="progress-bar" id="aqPdfProgress" role="progressbar" style="width:0%">0%</div>
+      </div>
+      <div class="small text-warning" id="aqPdfMessage" role="status" style="white-space:pre-line"></div>
+      <button class="btn btn-sm btn-outline-secondary" type="button" id="aqPdfDownload" hidden>Download flagged rows as CSV</button>
+      <div class="mt-3" id="aqPdfPreview"></div>
+      <button class="btn btn-sm btn-primary mt-2" type="button" id="aqPdfImport" hidden>Import clean questions</button>
+    </div></div>
     <div class="small mb-2" id="aqCount"></div>
     <div id="aqList"></div>`;
 
@@ -227,6 +254,9 @@ export async function initQuestionsAdmin(root) {
   let topics = [];
   let questionImages = [];
   let explanationImages = [];
+  let manualOptions = [];
+  let pdfCleanItems = [];
+  let pdfFlaggedRows = [];
   let editingQuestionId = null;
   let pending = [];
   let busy = false;
@@ -238,6 +268,7 @@ export async function initQuestionsAdmin(root) {
     $("aqExam").disabled = value;
     $("aqVendor").disabled = value;
     $("aqFile").disabled = value || !$("aqExam").value;
+    $("aqPdfFile").disabled = value || !$("aqExam").value;
     $("aqImport").disabled = value || !pending.length;
   }
 
@@ -315,19 +346,36 @@ export async function initQuestionsAdmin(root) {
   function renderOptions(values = []) {
     const wrap = $("aqFormOptions");
     wrap.replaceChildren();
-    LETTERS.forEach((letter, index) => {
-      const value = values[index] || {};
+    manualOptions.forEach((value, index) => {
+      const letter = optionLetter(index);
       const col = el("div", "col-md-6");
       col.innerHTML = `
         <div class="input-group">
-          <span class="input-group-text">${letter.toUpperCase()}</span>
-          <input class="form-control" id="aqOption${letter}" value="${esc(value.option_text || "")}" aria-label="Option ${letter.toUpperCase()}">
+          <span class="input-group-text">${letter}</span>
+          <input class="form-control" id="aqOption${letter}" value="${esc(value.option_text || "")}" aria-label="Option ${letter}">
           <span class="input-group-text">
-            <input class="form-check-input mt-0" type="checkbox" id="aqCorrect${letter}" ${value.is_correct ? "checked" : ""} aria-label="Mark option ${letter.toUpperCase()} correct">
+            <input class="form-check-input mt-0" type="checkbox" id="aqCorrect${letter}" ${value.is_correct ? "checked" : ""} aria-label="Mark option ${letter} correct">
           </span>
+          <button class="btn btn-outline-danger" type="button" data-remove-option="${index}" ${manualOptions.length <= 2 ? "disabled" : ""}>Remove</button>
         </div>`;
+      const input = col.querySelector("input.form-control");
+      input.addEventListener("input", () => { manualOptions[index].option_text = input.value; });
+      const check = col.querySelector("input.form-check-input");
+      check.addEventListener("change", () => { manualOptions[index].is_correct = check.checked; });
+      col.querySelector("[data-remove-option]").addEventListener("click", () => removeManualOption(index));
       wrap.append(col);
     });
+  }
+
+  function removeManualOption(index) {
+    if (manualOptions.length <= 2) return;
+    manualOptions.splice(index, 1);
+    renderOptions(manualOptions);
+  }
+
+  function addManualOption() {
+    manualOptions.push({ option_text: "", is_correct: false });
+    renderOptions(manualOptions);
   }
 
   function updateFormType() {
@@ -410,6 +458,188 @@ export async function initQuestionsAdmin(root) {
     await Promise.all([loadTopics(), loadQuestions()]);
   }
 
+  async function loadPdfJs() {
+    if (window.pdfjsLib) return window.pdfjsLib;
+    await new Promise((resolve, reject) => {
+      const script = document.createElement("script");
+      script.src = `${PDFJS_CDN}/pdf.mjs`;
+      script.type = "module";
+      script.onload = resolve;
+      script.onerror = () => reject(new Error("PDF parser could not load."));
+      document.head.appendChild(script);
+    });
+    throw new Error("The PDF parser module did not initialize.");
+  }
+
+  function cleanPdfPageText(text) {
+    if (Array.isArray(text)) {
+      return text
+        .map((line) => String(line).trim())
+        .filter(Boolean)
+        .join("\n");
+    }
+    const lines = text
+      .replace(/\r/g, "")
+      .split("\n")
+      .map((line) => line.trim())
+      .filter(Boolean);
+    return lines
+      .filter((line) => !/^(?:page\s*)?\d+\s*(?:of\s*\d+)?$/i.test(line))
+      .join("\n");
+  }
+
+  function removeRepeatedHeadersFooters(pages) {
+    if (pages.length < 2) return pages;
+    const counts = new Map();
+    pages.forEach((lines) => {
+      const candidates = [...lines.slice(0, 2), ...lines.slice(-2)];
+      candidates.forEach((line) => counts.set(line, (counts.get(line) || 0) + 1));
+    });
+    const repeated = new Set([...counts.entries()]
+      .filter(([, count]) => count >= Math.ceil(pages.length * 0.6))
+      .map(([line]) => line));
+    return pages.map((lines) => lines.filter((line) => !repeated.has(line)));
+  }
+
+  function parsePdfQuestions(text) {
+    const normalized = text
+      .replace(/\u00ad/g, "")
+      .replace(/[ \t]+\n/g, "\n")
+      .replace(/\n{3,}/g, "\n\n");
+    const starts = [...normalized.matchAll(/^QUESTION:\s*(\d+)\s*$/gim)].map((match) => ({
+      number: Number(match[1]),
+      index: match.index,
+    }));
+    if (!starts.length) {
+      return {
+        clean: [],
+        flagged: [{ number: "Unknown", reason: "No QUESTION: <number> markers found" }],
+      };
+    }
+
+    const clean = [];
+    const flagged = [];
+    starts.forEach((start, index) => {
+      const end = index + 1 < starts.length ? starts[index + 1].index : normalized.length;
+      const block = normalized.slice(start.index, end).replace(/^QUESTION:\s*\d+\s*\n?/i, "").trim();
+      const lines = block.split("\n").map((line) => line.trim()).filter(Boolean);
+      let answerLine = lines.findIndex((line) => /^Answer:\s*/i.test(line));
+      let explanationLine = lines.findIndex((line) => /^Explanation:\s*/i.test(line));
+      if (answerLine < 0) {
+        flagged.push({ number: start.number, reason: "No answer" });
+        return;
+      }
+      if (explanationLine >= 0 && explanationLine < answerLine) {
+        explanationLine = -1;
+      }
+      const optionStart = lines.findIndex((line) => /^[A-Z]\.\s+/.test(line));
+      if (optionStart < 0) {
+        flagged.push({ number: start.number, reason: "Fewer than 2 options" });
+        return;
+      }
+      const questionLines = lines.slice(0, optionStart);
+      const optionLines = lines.slice(optionStart, answerLine);
+      const options = [];
+      optionLines.forEach((line) => {
+        const match = line.match(/^([A-Z])\.\s*(.*)$/);
+        if (match) options.push({ letter: match[1], text: match[2].trim(), line: line });
+        else if (options.length) options[options.length - 1].text += ` ${line.trim()}`;
+      });
+
+      const expected = options.map((option) => option.letter);
+      const brokenOrder = expected.length > 1 &&
+        expected.some((letter, position) => position > 0 &&
+          letter.charCodeAt(0) !== expected[position - 1].charCodeAt(0) + 1);
+      if (brokenOrder) {
+        flagged.push({ number: start.number, reason: "Broken option order" });
+        return;
+      }
+      if (options.length < 2) {
+        flagged.push({ number: start.number, reason: "Fewer than 2 options" });
+        return;
+      }
+      if (options.some((option) => !option.text)) {
+        flagged.push({ number: start.number, reason: "Unreadable or empty option" });
+        return;
+      }
+
+      const questionText = questionLines.join(" ").replace(/\s+/g, " ").trim();
+      const answerText = lines[answerLine].replace(/^Answer:\s*/i, "");
+      const answers = answerText
+        .toUpperCase()
+        .split(/[|,\s]+/)
+        .map((value) => value.trim())
+        .filter(Boolean);
+      if (!answers.length) {
+        flagged.push({ number: start.number, reason: "No answer" });
+        return;
+      }
+      if (answers.some((answer) => !expected.includes(answer))) {
+        flagged.push({ number: start.number, reason: "Answer not in options" });
+        return;
+      }
+      if (/(\bimage\b|\bfigure\b|\.png\b|\.jpe?g\b|\.webp\b)/i.test(`${questionText} ${options.map((option) => option.text).join(" ")}`)) {
+        flagged.push({ number: start.number, reason: "Image in question or options" });
+        return;
+      }
+      if (!questionText || /[\uFFFD]/.test(block)) {
+        flagged.push({ number: start.number, reason: "Unreadable text" });
+        return;
+      }
+
+      let explanation = "";
+      if (explanationLine >= 0) {
+        explanation = lines.slice(explanationLine).join(" ").replace(/^Explanation:\s*/i, "").trim();
+      }
+      clean.push({
+        topic: $("aqTopicSelect").selectedOptions[0]?.text || "Imported",
+        record: {
+          type: answers.length === 1 ? "single" : "multiple",
+          question_text: questionText,
+          explanation: explanation || null,
+          is_demo: false,
+          is_active: true,
+        },
+        options: options.map((option, index) => ({
+          option_text: option.text,
+          is_correct: answers.includes(option.letter),
+          sort_order: index,
+        })),
+      });
+    });
+    return { clean, flagged };
+  }
+
+  async function parseSelectedPdf(file) {
+    let pdfjsLib;
+    try {
+      pdfjsLib = await import(`${PDFJS_CDN}/pdf.mjs`);
+    } catch {
+      throw new Error("PDF parser could not load.");
+    }
+    pdfjsLib.GlobalWorkerOptions.workerSrc = `${PDFJS_CDN}/pdf.worker.mjs`;
+    const bytes = await file.arrayBuffer();
+    const pdf = await pdfjsLib.getDocument({ data: bytes }).promise;
+    const pages = [];
+    let readableCharacters = 0;
+    for (let pageNumber = 1; pageNumber <= pdf.numPages; pageNumber++) {
+      const page = await pdf.getPage(pageNumber);
+      const content = await page.getTextContent();
+      const text = content.items.map((item) => item.str).join("\n");
+      readableCharacters += text.replace(/\s/g, "").length;
+      pages.push(text.split("\n").map((line) => line.trim()).filter(Boolean));
+      const percent = Math.round((pageNumber / pdf.numPages) * 100);
+      $("aqPdfProgress").style.width = `${percent}%`;
+      $("aqPdfProgress").textContent = `${percent}%`;
+    }
+    if (readableCharacters < 20) {
+      throw new Error("This PDF contains no readable text. Scanned PDFs need OCR before import.");
+    }
+    const cleanedPages = removeRepeatedHeadersFooters(pages);
+    const text = cleanedPages.map(cleanPdfPageText).join("\n");
+    return parsePdfQuestions(text);
+  }
+
   function resetFile() {
     pending = [];
     $("aqFile").value = "";
@@ -488,13 +718,19 @@ export async function initQuestionsAdmin(root) {
     explanationImages = imageList(question?.explanation_images);
     renderPreviews("aqQuestionPreviews", questionImages, "question");
     renderPreviews("aqExplanationPreviews", explanationImages, "explanation");
-    const values = LETTERS.map((letter, index) => {
-      const row = (optionRows
-        .filter((row) => row.question_id === question?.id)
-        .sort((a, b) => (a.sort_order || 0) - (b.sort_order || 0))[index]);
-      return row || {};
-    });
-    renderOptions(values);
+    if (question) {
+      const rows = optionRows
+        .filter((row) => row.question_id === question.id)
+        .sort((a, b) => (a.sort_order || 0) - (b.sort_order || 0));
+      manualOptions = rows.length
+        ? rows.map((row) => ({ option_text: row.option_text, is_correct: row.is_correct }))
+        : question.type === "self_check"
+          ? []
+          : [{ option_text: "", is_correct: false }, { option_text: "", is_correct: false }];
+    } else {
+      manualOptions = Array.from({ length: 4 }, () => ({ option_text: "", is_correct: false }));
+    }
+    renderOptions(manualOptions);
     updateFormType();
     $("aqFormMessage").textContent = "";
   }
@@ -544,11 +780,13 @@ export async function initQuestionsAdmin(root) {
 
     const options = [];
     const correct = [];
-    LETTERS.forEach((letter, index) => {
-      const optionText = $(`aqOption${letter}`).value.trim();
+    manualOptions.forEach((manual, index) => {
+      const letter = optionLetter(index);
+      const optionText = $(`aqOption${letter}`)?.value.trim() || manual.option_text;
       if (!optionText) return;
-      options.push({ option_text: optionText, is_correct: $(`aqCorrect${letter}`).checked, sort_order: options.length });
-      if ($(`aqCorrect${letter}`).checked) correct.push(index);
+      const isCorrect = $(`aqCorrect${letter}`)?.checked ?? manual.is_correct;
+      options.push({ option_text: optionText, is_correct: isCorrect, sort_order: options.length });
+      if (isCorrect) correct.push(index);
     });
     if (options.length < 2) throw new Error("Add at least 2 options.");
     if (type === "single" && correct.length !== 1) throw new Error("Single questions require exactly 1 correct option.");
@@ -679,6 +917,7 @@ export async function initQuestionsAdmin(root) {
   });
 
   $("aqAddQuestion").addEventListener("click", () => openForm());
+  $("aqAddOption").addEventListener("click", addManualOption);
   $("aqFormType").addEventListener("change", updateFormType);
   $("aqFormCancel").addEventListener("click", () => {
     $("aqFormCard").hidden = true;
@@ -705,6 +944,116 @@ export async function initQuestionsAdmin(root) {
     }
   });
 
+  function csvDownload(items, filename) {
+    const rows = [COLUMNS, ...items];
+    const csv = rows.map((row) => row.map((value) => `"${String(value ?? "").replace(/"/g, '""')}"`).join(",")).join("\r\n");
+    const link = el("a");
+    link.href = URL.createObjectURL(new Blob(["\uFEFF" + csv], { type: "text/csv" }));
+    link.download = filename;
+    link.click();
+    URL.revokeObjectURL(link.href);
+  }
+
+  function renderPdfPreview() {
+    $("aqPdfPreview").replaceChildren();
+    const cleanCount = el("div", "small mb-2", `${pdfCleanItems.length} clean questions ready.`);
+    $("aqPdfPreview").append(cleanCount);
+    if (pdfFlaggedRows.length) {
+      const title = el("div", "fw-bold mt-2", `${pdfFlaggedRows.length} flagged questions`);
+      $("aqPdfPreview").append(title);
+      const list = el("div", "d-grid gap-1");
+      pdfFlaggedRows.forEach((row) => {
+        list.append(el("div", "small text-warning", `Question ${row.number}: ${row.reason}`));
+      });
+      $("aqPdfPreview").append(list);
+    }
+  }
+
+  $("aqPdfFile").addEventListener("change", async () => {
+    pdfCleanItems = [];
+    pdfFlaggedRows = [];
+    $("aqPdfImport").hidden = true;
+    $("aqPdfDownload").hidden = true;
+    $("aqPdfPreview").replaceChildren();
+    $("aqPdfProgressWrap").hidden = true;
+    $("aqPdfMessage").textContent = "";
+    const file = $("aqPdfFile").files[0];
+    if (!file) return;
+    if (!/\.pdf$/i.test(file.name) && file.type !== "application/pdf") {
+      $("aqPdfMessage").textContent = "Choose a PDF file.";
+      return;
+    }
+    if (!$("aqExam").value) {
+      $("aqPdfMessage").textContent = "Select an exam first.";
+      return;
+    }
+    if (!$("aqTopicSelect").value) {
+      $("aqPdfMessage").textContent = "Select a topic first.";
+      return;
+    }
+    $("aqPdfProgressWrap").hidden = false;
+    try {
+      const parsed = await parseSelectedPdf(file);
+      pdfCleanItems = parsed.clean;
+      pdfFlaggedRows = parsed.flagged;
+      pdfCleanItems.forEach((item) => { item.topic = $("aqTopicSelect").selectedOptions[0].text; });
+      $("aqPdfProgressWrap").hidden = true;
+      renderPdfPreview();
+      $("aqPdfImport").hidden = !pdfCleanItems.length;
+      $("aqPdfDownload").hidden = !pdfFlaggedRows.length;
+    } catch (error) {
+      $("aqPdfProgressWrap").hidden = true;
+      $("aqPdfMessage").textContent = error.message;
+    }
+  });
+
+  $("aqPdfDownload").addEventListener("click", () => {
+    const rows = pdfFlaggedRows.map((row) => [
+      "", "", `Question ${row.number}: ${row.reason}`, "", "", "", "", "", "", "", "", "", "", "no", "", "", "",
+    ]);
+    csvDownload(rows, "flagged-pdf-questions.csv");
+  });
+
+  $("aqPdfImport").addEventListener("click", async () => {
+    if (busy || !pdfCleanItems.length) return;
+    setBusy(true);
+    const examId = $("aqExam").value;
+    const topicId = $("aqTopicSelect").value;
+    await loadQuestions();
+    const seen = new Set(questions.map(keyOf));
+    let added = 0;
+    let skipped = 0;
+    try {
+      const fresh = pdfCleanItems.filter((item) => {
+        const key = keyOf(item.record);
+        if (seen.has(key)) { skipped++; return false; }
+        seen.add(key);
+        return true;
+      });
+      for (let index = 0; index < fresh.length; index += 25) {
+        for (const item of fresh.slice(index, index + 25)) {
+          await addQuestion(examId, topicId, item);
+          added++;
+        }
+        $("aqPdfMessage").textContent =
+          `Importing: ${Math.min(index + 25, fresh.length)}/${fresh.length}`;
+      }
+      $("aqPdfMessage").textContent =
+        `${added} PDF questions added, ${skipped} duplicates skipped.`;
+      pdfCleanItems = [];
+      pdfFlaggedRows = [];
+      $("aqPdfImport").hidden = true;
+      $("aqPdfPreview").replaceChildren();
+      await resetExamData();
+    } catch (error) {
+      $("aqPdfMessage").textContent =
+        `PDF import stopped (${added} added): ${error.message}`;
+      await resetExamData();
+    } finally {
+      setBusy(false);
+    }
+  });
+
   $("aqFile").addEventListener("change", async () => {
     pending = [];
     const file = $("aqFile").files[0];
@@ -724,10 +1073,13 @@ export async function initQuestionsAdmin(root) {
   });
 
   $("aqTemplate").addEventListener("click", () => {
+    const single = ["Basics", "single", "Which number is 2 + 2?", "2", "3", "4", "5", "", "", "", "", "C", "4 is 2 + 2.", "no", "", "", ""];
+    const multiple = ["Basics", "multiple", "Which letters are in the first six letters and before F?", "A", "B", "C", "D", "E", "F", "G", "H", "C, F", "C and F are selected.", "no", "", "", ""];
+    const selfCheck = ["Basics", "self_check", "Explain why 4 is an even number.", ...Array(8).fill(""), "", "An even number is divisible by 2.", "no", "", "", ""];
     const samples = [
-      ["Basics", "single", "Which number is 2 + 2?", "2", "3", "4", "5", "", "", "C", "4 is 2 + 2.", "no", "", "", ""],
-      ["Basics", "multiple", "Which numbers are even?", "2", "3", "4", "5", "", "", "A|C", "2 and 4 are even.", "no", "", "", ""],
-      ["Basics", "self_check", "Explain why 4 is an even number.", "", "", "", "", "", "", "", "An even number is divisible by 2.", "no", "", "", ""],
+      single,
+      multiple,
+      selfCheck,
     ];
     const csv = [COLUMNS, ...samples].map((row) => row.map((value) => `"${String(value).replace(/"/g, '""')}"`).join(",")).join("\r\n");
     const link = el("a");

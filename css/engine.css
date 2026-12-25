@@ -1,4 +1,4 @@
-@import url("/css/style.css");
+@import url("/css/style.css?v=20261225-0454");
 
 .engine-page {
   min-height: 100vh;
@@ -374,6 +374,10 @@
   gap: 8px;
 }
 
+.engine-options-list {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
 .engine-option {
   display: flex;
   align-items: flex-start;
@@ -436,6 +440,9 @@
 }
 
 @media (max-width: 767px) {
+  .engine-options-list {
+    grid-template-columns: 1fr;
+  }
   .engine-shell {
     width: 100%;
     min-height: 100vh;

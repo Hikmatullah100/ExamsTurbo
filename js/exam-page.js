@@ -262,7 +262,7 @@ import "./data-loader.js";
       document.body.appendChild(overlay);
     }
     document.getElementById("engineInlineFrame").src =
-      `/engine/?exam=${encodeURIComponent(current.id)}&embed=1`;
+      `/engine/?exam=${encodeURIComponent(current.id)}&embed=1&v=20261225-0454`;
     overlay.classList.add("open");
     document.body.style.overflow = "hidden";
     overlay.addEventListener("mousedown", (event) => {
