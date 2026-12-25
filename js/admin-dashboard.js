@@ -102,6 +102,7 @@ const SECTIONS = [
       { name: "detail_description", label: "Detail description", type: "textarea", rows: 4 },
       { name: "question_count", label: "Question count", type: "text", hint: "For example 120+ Questions." },
       { name: "price", label: "Price ($)", type: "number", required: true, min: 0 },
+      { name: "engine_enabled", label: "Enable Test Engine", type: "checkbox", default: false },
       { name: "simulator_price", label: "Simulator price ($)", type: "number", min: 0, hint: "Optional. Leave empty to use the configured default of $60." },
       { name: "bundle_price", label: "Bundle price ($)", type: "number", min: 0, hint: "Optional. Leave empty to use the configured default of $65." },
       { name: "sale_price", label: "Discount price ($)", type: "number", min: 0, hint: "Optional. Must be lower than the Price. The website shows the old price crossed out and charges this price. Leave empty for no discount." },
@@ -738,6 +739,58 @@ async function openForm(row) {
     .map((f) => fieldHTML(f, row ? row[f.name] : f.default, ctx))
     .join("");
   if (section.onOpen) section.onOpen(row);
+  if (section.key === "exams") {
+    const enabled = $("f_engine_enabled");
+    const simulator = $("f_simulator_price")?.closest(".mb-3");
+    const bundle = $("f_bundle_price")?.closest(".mb-3");
+    const syncEngineFields = () => {
+      if (simulator) {
+        simulator.hidden = !enabled?.checked;
+        $("f_simulator_price").disabled = !enabled?.checked;
+      }
+      if (bundle) {
+        bundle.hidden = !enabled?.checked;
+        $("f_bundle_price").disabled = !enabled?.checked;
+      }
+      let warning = document.getElementById("engineDemoWarning");
+      if (!warning && enabled?.checked) {
+        warning = document.createElement("div");
+        warning.id = "engineDemoWarning";
+        warning.className = "form-text text-warning";
+        enabled.closest(".form-check").after(warning);
+      }
+      if (!enabled?.checked) {
+        if (warning) warning.textContent = "";
+        return;
+      }
+      if (!row?.id) {
+        if (warning) warning.textContent = "Save the exam first, then add active demo questions.";
+        return;
+      }
+      if (enabled?.checked && row?.id) {
+        sb.from("engine_questions")
+          .select("id", { count: "exact", head: true })
+          .eq("exam_id", row.id)
+          .eq("is_active", true)
+          .eq("is_demo", true)
+          .then(({ count, error }) => {
+            if (error) return;
+            let warning = document.getElementById("engineDemoWarning");
+            if (!warning) {
+              warning = document.createElement("div");
+              warning.id = "engineDemoWarning";
+              warning.className = "form-text text-warning";
+              enabled.closest(".form-check").after(warning);
+            }
+            warning.textContent = count
+              ? ""
+              : "Warning: This exam has no active demo questions.";
+          });
+      }
+    };
+    enabled?.addEventListener("change", syncEngineFields);
+    syncEngineFields();
+  }
   formModal.show();
 }
 

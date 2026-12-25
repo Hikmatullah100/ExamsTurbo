@@ -64,6 +64,7 @@
 
   function openPopup(exam, returnFocus) {
     if (!exam) return;
+    if (exam.engineEnabled !== true) return;
 
     const pdfPrice = Number(exam.price);
     const enginePrice = Number(config.ENGINE_PRICE || 60);
@@ -150,7 +151,7 @@
     });
 
     overlay.querySelector(".test-engine-demo").addEventListener("click", () => {
-      const url = `/engine/?exam=${encodeURIComponent(exam.id)}&v=20261225-0454`;
+      const url = `/engine/?exam=${encodeURIComponent(exam.id)}&v=20261225-0644`;
       window.open(url, "_blank", "noopener");
     });
 

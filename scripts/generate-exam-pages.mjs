@@ -213,6 +213,7 @@ function normalizeExam(row, vendorsById) {
         "2026",
     ),
     price,
+    engineEnabled: row.engine_enabled === true,
     simulatorPrice: row.simulator_price,
     bundlePrice: row.bundle_price,
     originalPrice,
@@ -306,7 +307,7 @@ function pageHtml(exam, content, options = {}) {
     <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" rel="stylesheet" />
     <link rel="stylesheet" href="/css/style.css" />
     <link rel="stylesheet" href="/css/exam-content.css" />
-    <link rel="stylesheet" href="/css/exam-page.css" />
+    <link rel="stylesheet" href="/css/exam-page.css?v=20261225-0644" />
     ${isTemplate ? "" : `<script type="application/ld+json">${jsonForHtml({
       "@context": "https://schema.org",
       "@type": "BreadcrumbList",
@@ -377,12 +378,12 @@ function pageHtml(exam, content, options = {}) {
             <p class="vendor-exam-access"><i class="fa-solid fa-bolt"></i><span>${escapeHtml(exam.accessType)}</span></p>
             <button class="btn btn-orange w-100" id="buyExamNow" type="button"${isTemplate ? " disabled" : ""}>${isTemplate ? "Loading..." : `Buy Now for ${price}`}</button>
             <button class="btn btn-outline-light w-100" id="addExamToCart" type="button"${isTemplate ? " disabled" : ""}><i class="fa-solid fa-cart-plus me-2"></i>Add to Cart</button>
-            <button class="btn btn-outline-light w-100" id="examDemoButton" type="button"><i class="fa-solid fa-play me-2"></i>Exam Simulator</button>
+            <button class="btn btn-outline-light w-100" id="examDemoButton" type="button"${exam.engineEnabled ? "" : " hidden"}><i class="fa-solid fa-play me-2"></i>Exam Simulator</button>
             <p class="vendor-exam-disclaimer">Independent educational resource. Payment is processed through the existing cart checkout.</p>
             <div class="vendor-exam-action-status" id="vendorExamActionStatus" role="status" aria-live="polite"></div>
           </aside>
         </div>
-        <section id="examProductOptions" class="exam-product-options" aria-label="Study options"></section>
+        <section id="examProductOptions" class="exam-product-options" aria-label="Study options"${exam.engineEnabled ? "" : " hidden"}></section>
         <article class="vendor-exam-article" id="vendorExamArticle">${isTemplate ? "" : renderArticle(exam.article)}</article>
       </section>
     </main>
@@ -426,7 +427,7 @@ function pageHtml(exam, content, options = {}) {
     <script src="/js/cart.js"></script>
     <script src="/js/exam-public.js"></script>
     <script src="/js/site.js"></script>
-    <script type="module" src="/js/exam-page.js"></script>
+    <script type="module" src="/js/exam-page.js?v=20261225-0644"></script>
   </body>
 </html>`;
 }

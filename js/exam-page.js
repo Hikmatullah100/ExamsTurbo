@@ -98,6 +98,10 @@ import "./data-loader.js";
   }
 
   function applyExam(exam, fullPage) {
+    const initialDemoButton = document.getElementById("examDemoButton");
+    if (initialDemoButton) initialDemoButton.hidden = exam.engineEnabled !== true;
+    const initialOptions = document.getElementById("examProductOptions");
+    if (initialOptions) initialOptions.hidden = exam.engineEnabled !== true;
     setText(".vendor-exam-information .section-kicker", exam.vendor);
     setText("#vendorExamDetailTitle", exam.examTitle);
     const metrics = document.querySelectorAll(".vendor-exam-metrics strong");
@@ -262,7 +266,7 @@ import "./data-loader.js";
       document.body.appendChild(overlay);
     }
     document.getElementById("engineInlineFrame").src =
-      `/engine/?exam=${encodeURIComponent(current.id)}&embed=1&v=20261225-0454`;
+      `/engine/?exam=${encodeURIComponent(current.id)}&embed=1&v=20261225-0644`;
     overlay.classList.add("open");
     document.body.style.overflow = "hidden";
     overlay.addEventListener("mousedown", (event) => {
@@ -285,6 +289,54 @@ import "./data-loader.js";
   }
 
   async function renderProductOptions() {
+    if (current.engineEnabled !== true) {
+      const detail = document.querySelector(".vendor-exam-detail");
+      const pdfPrice = Number(current.price);
+      const questionCount = current.questionCount || "Not specified";
+      const access = current.accessType || "Instant Access";
+      let options = document.getElementById("examProductOptions");
+      if (detail) {
+        if (!options) {
+          options = document.createElement("section");
+          options.id = "examProductOptions";
+          const article = document.getElementById("vendorExamArticle");
+          detail.insertBefore(options, article);
+        }
+        options.hidden = false;
+        options.className = "exam-product-options exam-product-options-pdf-only";
+        options.innerHTML = `
+          <div class="etbar">
+            <i class="etbar-icon fa-solid fa-file-pdf"></i>
+            <div class="etbar-info">
+              <div class="etbar-title">PDF Study Guide</div>
+              <ul class="etbar-list">
+                <li>Digital study guide</li>
+                <li>${esc(questionCount)} questions</li>
+                <li>Access: ${esc(access)}</li>
+              </ul>
+            </div>
+            <div class="etbar-price">$${pdfPrice.toFixed(2)}</div>
+            <button type="button" class="etbar-btn">Buy PDF</button>
+          </div>
+        `;
+      }
+      const purchasePanel = document.getElementById("examPurchasePanel");
+      if (purchasePanel) purchasePanel.hidden = false;
+      const demoButton = document.getElementById("examDemoButton");
+      if (demoButton) demoButton.remove();
+      const buyButton = document.getElementById("buyExamNow");
+      const addButton = document.getElementById("addExamToCart");
+      if (buyButton) {
+        buyButton.disabled = false;
+        buyButton.textContent = `Buy Now for $${Number(current.price).toFixed(2)}`;
+      }
+      if (addButton) {
+        addButton.disabled = false;
+        addButton.innerHTML = '<i class="fa-solid fa-cart-plus me-2"></i>Add to Cart';
+      }
+      document.querySelector(".exam-product-options-pdf-only .etbar-btn")?.addEventListener("click", () => addToCart(true));
+      return;
+    }
     await loadEngineConfig().catch(() => {});
     const config = window.TEST_ENGINE_CONFIG || {};
     const enginePrice = Number(config.ENGINE_PRICE || 60);
@@ -315,6 +367,7 @@ import "./data-loader.js";
       const article = document.getElementById("vendorExamArticle");
       detail.insertBefore(options, article);
     }
+    options.hidden = false;
     options.className = "exam-product-options";
     options.innerHTML = `
       <div class="exam-product-heading">
@@ -379,6 +432,7 @@ import "./data-loader.js";
         '<i class="fa-solid fa-play me-2" aria-hidden="true"></i>Exam Simulator';
       purchasePanel.append(demoButton);
     }
+    if (demoButton) demoButton.hidden = false;
     demoButton?.addEventListener("click", openInlineEngine);
 
     function selectProduct(product) {

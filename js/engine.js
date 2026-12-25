@@ -81,12 +81,12 @@ async function imageMarkup(values) {
 async function loadCatalog() {
   const [vendorResult, examResult] = await Promise.all([
     sb.from("vendors").select("id,name").order("name"),
-    sb.from("exams").select("id,name,exam_code,vendor_id,cover_image,question_count,simulator_price,bundle_price").eq("is_published", true).order("name"),
+    sb.from("exams").select("id,name,exam_code,vendor_id,cover_image,question_count,simulator_price,bundle_price,engine_enabled").eq("is_published", true).eq("engine_enabled", true).order("name"),
   ]);
   if (vendorResult.error) throw vendorResult.error;
   if (examResult.error) throw examResult.error;
   vendors = vendorResult.data || [];
-  exams = examResult.data || [];
+  exams = (examResult.data || []).filter((exam) => exam.engine_enabled === true);
 
   const picker = $("engineExamPicker");
   picker.replaceChildren(new Option("Choose an exam", ""));
@@ -97,6 +97,19 @@ async function loadCatalog() {
 
   const param = new URLSearchParams(window.location.search);
   const requested = param.get("exam") || param.get("examId") || "";
+  const requestedExam = requested ? await sb
+    .from("exams")
+    .select("id,engine_enabled")
+    .eq("id", requested)
+    .maybeSingle() : null;
+  if (requested && (!requestedExam || requestedExam.error || requestedExam.data?.engine_enabled !== true)) {
+    setStatus("Test Engine is not available for this exam.");
+    $("engineSetup").hidden = true;
+    $("engineQuiz").hidden = true;
+    $("engineResult").hidden = true;
+    $("engineExamName").textContent = "Test Engine unavailable";
+    $("engineQuestionCount").textContent = "";
+  }
   const selected = requested && exams.find((exam) => exam.id === requested)
     ? requested
     : "";
@@ -112,7 +125,13 @@ async function loadCatalog() {
 async function selectExam(examId) {
   currentExam = exams.find((exam) => exam.id === examId) || null;
   if (!currentExam) {
-    setStatus("Exam not found.");
+    setStatus("Test Engine is not available for this exam.");
+    $("engineSetup").hidden = true;
+    $("engineQuiz").hidden = true;
+    $("engineResult").hidden = true;
+    $("engineExamName").textContent = "Test Engine unavailable";
+    $("engineQuestionCount").textContent = "";
+    $("enginePicker").hidden = false;
     return;
   }
 

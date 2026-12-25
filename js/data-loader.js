@@ -73,6 +73,7 @@ function toExam(row) {
     questionCount: row.question_count || "",
     updatedYear: row.updated_year || "2026",
     price: row.price,
+    engineEnabled: row.engine_enabled === true,
     simulatorPrice: row.simulator_price,
     bundlePrice: row.bundle_price,
     formats: row.formats || [],
