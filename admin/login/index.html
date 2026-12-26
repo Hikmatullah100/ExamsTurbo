@@ -13,6 +13,10 @@
       href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css"
       rel="stylesheet"
     />
+    <link
+      href="https://cdn.jsdelivr.net/npm/quill@2.0.3/dist/quill.snow.css"
+      rel="stylesheet"
+    />
     <style>
       body { background: #071a2f; min-height: 100vh; }
       .adm-side { background: #0d2742; border-right: 1px solid rgba(255,255,255,.08); min-height: 100vh; }
@@ -23,7 +27,51 @@
         padding: 10px 14px; border-radius: 8px; font-weight: 600; font-size: 14px;
       }
       .adm-nav button:hover { background: rgba(255,255,255,.06); color: #fff; }
-      .adm-nav button.active { background: rgba(255,122,0,.18); color: #fff; }
+      .adm-nav button.active { background: rgba(255,122,0,.18); color: #ff7a00; }
+      .adm-icon { display: inline-block; width: 1.25em; text-align: center; }
+      .blog-editor-wrap .ql-toolbar.ql-snow {
+        position: sticky;
+        top: 0;
+        z-index: 20;
+        border-color: rgba(255,255,255,.24);
+        border-radius: 8px 8px 0 0;
+        background: #071a2f;
+        overflow: visible;
+      }
+      .blog-editor-wrap .ql-container.ql-snow {
+        height: 360px;
+        border-color: rgba(255,255,255,.24);
+        border-radius: 0 0 8px 8px;
+        background: #071a2f;
+        color: #fff;
+        font-family: "Inter", sans-serif;
+      }
+      .blog-editor-wrap .ql-editor {
+        min-height: 340px;
+        max-height: 360px;
+        overflow-y: auto;
+        font-size: 16px;
+      }
+      .blog-editor-wrap .ql-editor.ql-blank::before { color: #9fb0c1; }
+      .blog-editor-wrap .ql-stroke { stroke: #d8e2ec; }
+      .blog-editor-wrap .ql-fill { fill: #d8e2ec; }
+      .blog-editor-wrap .ql-picker-label { color: #d8e2ec; }
+      .blog-editor-wrap .ql-picker-options {
+        z-index: 30;
+        background: #0d2742;
+        border-color: rgba(255,255,255,.24);
+      }
+      .blog-editor-wrap .ql-picker-item { color: #d8e2ec; }
+      .blog-editor-wrap .ql-tooltip {
+        z-index: 40;
+        background: #0d2742;
+        border-color: rgba(255,255,255,.24);
+        color: #fff;
+      }
+      .blog-editor-wrap .ql-tooltip input {
+        background: #071a2f;
+        color: #fff;
+      }
       .adm-card { background: #0d2742; border: 1px solid rgba(255,255,255,.08); border-radius: 12px; }
       #viewQuestions .card { background: #0d2742; border: 1px solid rgba(255,255,255,.08); color: #fff; }
       #viewQuestions .card-body { color: #fff; }
@@ -102,8 +150,8 @@
           <div class="text-secondary small mb-3">Admin Dashboard</div>
           <nav class="adm-nav d-grid gap-1" id="adminNav" aria-label="Sections"></nav>
           <hr class="border-secondary" />
-          <a class="btn btn-sm btn-outline-light w-100 mb-2" href="/" target="_blank" rel="noopener">View website</a>
-          <button class="btn btn-sm btn-outline-secondary w-100" data-logout>Logout</button>
+          <a class="btn btn-sm btn-outline-light w-100 mb-2" href="/" target="_blank" rel="noopener"><i class="fa-solid fa-arrow-up-right-from-square adm-icon me-1" aria-hidden="true"></i> View website</a>
+          <button class="btn btn-sm btn-outline-secondary w-100" data-logout><i class="fa-solid fa-right-from-bracket adm-icon me-1" aria-hidden="true"></i> Logout</button>
         </aside>
         <main id="viewSection" class="col-md-9 col-lg-10 p-3 p-lg-4">
           <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
@@ -117,6 +165,11 @@
           </div>
           <p class="small text-warning" id="pageNotice" role="status"></p>
           <div class="adm-card p-2 p-lg-3">
+            <div class="d-flex flex-wrap align-items-center gap-2 mb-3" id="tableSearchWrap" hidden>
+              <label class="visually-hidden" for="tableSearch">Search this list</label>
+              <input class="form-control" id="tableSearch" type="search" placeholder="Search..." />
+              <span class="text-secondary small ms-auto" id="tableCount"></span>
+            </div>
             <div class="table-responsive">
               <table class="table align-middle mb-0">
                 <thead id="tableHead"></thead>
@@ -124,6 +177,75 @@
               </table>
             </div>
             <p class="text-secondary text-center my-4" id="tableEmpty" hidden>Nothing here yet.</p>
+            <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mt-3" id="tablePager" hidden>
+              <button class="btn btn-sm btn-outline-light" id="tablePrev" type="button">Previous</button>
+              <span class="text-secondary small" id="tablePage"></span>
+              <button class="btn btn-sm btn-outline-light" id="tableNext" type="button">Next</button>
+            </div>
+          </div>
+        </main>
+
+        <!-- BULK PRICE UPDATER -->
+        <main id="viewBulkPrice" class="col-md-9 col-lg-10 p-3 p-lg-4" hidden>
+          <div class="mx-auto" style="max-width: 760px">
+            <h2 class="h4 mb-1">Bulk Price Updater</h2>
+            <p class="text-secondary">Update selected price fields for exams in one vendor or all vendors.</p>
+            <section class="adm-card p-3">
+              <label class="form-label" for="bulkVendor">Vendor</label>
+              <input class="form-control" id="bulkVendor" list="bulkVendorOptions" autocomplete="off" placeholder="Type a vendor name or ID" />
+              <datalist id="bulkVendorOptions"></datalist>
+              <div class="form-text mb-3">Choose “All vendors” or type a vendor name/ID.</div>
+
+              <div class="row g-3">
+                <div class="col-md-4">
+                  <label class="form-label" for="bulkPdfPrice">PDF Price</label>
+                  <input class="form-control" id="bulkPdfPrice" type="number" min="0.01" step="0.01" placeholder="Leave blank" />
+                </div>
+                <div class="col-md-4">
+                  <label class="form-label" for="bulkEnginePrice">Engine Price</label>
+                  <input class="form-control" id="bulkEnginePrice" type="number" min="0.01" step="0.01" placeholder="Leave blank" />
+                </div>
+                <div class="col-md-4">
+                  <label class="form-label" for="bulkBundlePrice">PDF + Test Engine Price</label>
+                  <input class="form-control" id="bulkBundlePrice" type="number" min="0.01" step="0.01" placeholder="Leave blank" />
+                </div>
+              </div>
+              <div class="form-text mt-2">Blank fields stay unchanged. Values must be greater than 0 with at most 2 decimals.</div>
+              <button class="btn btn-orange mt-3" id="bulkPriceRun" type="button">Review update</button>
+              <p class="small text-warning mt-3 mb-0" id="bulkPriceFeedback" role="status"></p>
+            </section>
+          </div>
+        </main>
+
+        <!-- UPDATE EXAM DATE -->
+        <main id="viewUpdateDate" class="col-md-9 col-lg-10 p-3 p-lg-4" hidden>
+          <div class="mx-auto" style="max-width: 760px">
+            <h2 class="h4 mb-1">Update Exam Date</h2>
+            <p class="text-secondary">Set the updated month and year for exams in one vendor or all vendors.</p>
+            <section class="adm-card p-3">
+              <label class="form-label" for="dateVendor">Vendor</label>
+              <input class="form-control" id="dateVendor" list="dateVendorOptions" autocomplete="off" placeholder="Type a vendor name or ID" />
+              <datalist id="dateVendorOptions"></datalist>
+              <div class="form-text mb-3">Choose “All vendors” or type a vendor name/ID.</div>
+
+              <label class="form-label" for="dateExam">Exam (optional)</label>
+              <select class="form-select mb-3" id="dateExam" disabled>
+                <option value="">Select a vendor first</option>
+              </select>
+
+              <div class="row g-3">
+                <div class="col-md-6">
+                  <label class="form-label" for="dateMonth">Month</label>
+                  <select class="form-select" id="dateMonth"></select>
+                </div>
+                <div class="col-md-6">
+                  <label class="form-label" for="dateYear">Year</label>
+                  <select class="form-select" id="dateYear"></select>
+                </div>
+              </div>
+              <button class="btn btn-orange mt-3" id="dateRun" type="button">Review update</button>
+              <p class="small text-warning mt-3 mb-0" id="dateFeedback" role="status"></p>
+            </section>
           </div>
         </main>
 
@@ -335,6 +457,7 @@
     </div>
 
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/quill@2.0.3/dist/quill.js"></script>
     <script type="module" src="/js/admin-dashboard.js"></script>
   </body>
 </html>

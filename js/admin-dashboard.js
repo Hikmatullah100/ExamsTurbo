@@ -29,6 +29,12 @@ async function fetchAll(makeQuery) {
     all.push(...(data || []));
     if (!data || data.length < 1000) return all;
   }
+  if (f.type === "richtext") {
+    out[f.name] = editorHasContent(contentEditor)
+      ? contentEditor.root.innerHTML
+      : null;
+    return;
+  }
 }
 
 function slugify(text) {
@@ -76,6 +82,7 @@ const SECTIONS = [
     hint: "Certification vendors (for example, AACE International).",
     table: "vendors",
     order: ["name", true],
+    search: ["name", "id"],
     canCreate: true,
     cols: [["name", "Name"], ["id", "ID"], ["categories", "Categories"], ["show_in_marquee", "Marquee"], ["official_url", "Website"]],
     fields: [
@@ -99,6 +106,7 @@ const SECTIONS = [
     hint: "Add and manage exams here. They appear on the website automatically.",
     table: "exams",
     order: ["name", true],
+    search: ["name", "exam_code", "vendor_id", "id"],
     canCreate: true,
     cols: [["name", "Exam"], ["vendor_id", "Vendor"], ["exam_code", "Code"], ["price", "Price"], ["sale_price", "Discount"], ["is_published", "Published"], ["updated_year", "Year"]],
     quick: toggle("is_published", "Publish", "Unpublish"),
@@ -171,7 +179,7 @@ const SECTIONS = [
       { name: "title", label: "Title", type: "text", required: true },
       { name: "slug", label: "Slug (URL part)", type: "text", required: true, hint: "Lowercase letters with dashes, e.g. cloud-basics. Generated from the title." },
       { name: "excerpt", label: "Excerpt (short line on the card)", type: "textarea", rows: 2, required: true },
-      { name: "content", label: "Content", type: "textarea", rows: 10, required: true, hint: "Leave an empty line between paragraphs." },
+      { name: "content", label: "Content", type: "richtext", required: true, hint: "Format the article with the toolbar. Images must be uploaded or use an HTTPS URL." },
       { name: "category", label: "Category", type: "text", required: true, hint: "For example Cloud Computing. The filter pills are built from this." },
       { name: "cover_image", label: "Cover image", type: "image", folder: "blog" },
       { name: "author", label: "Author", type: "text", hint: "If empty, ExamsTurbo Team is used." },
@@ -256,6 +264,13 @@ let section = SECTIONS[0];
 let rows = [];
 let editing = null;
 let optionCache = {};
+let tablePage = 0;
+const TABLE_PAGE_SIZE = 100;
+let vendorChoices = [];
+let vendorChoicesLoaded = false;
+let bulkPriceInitialized = false;
+let updateDateInitialized = false;
+let contentEditor = null;
 const formModal = new bootstrap.Modal($("formModal"));
 
 // Left menu: Exam Content sits right after Exams
@@ -263,6 +278,8 @@ const NAV = [
   { key: "dashboard", label: "Dashboard" },
   { key: "orders", label: "Orders" },
   ...SECTIONS.slice(0, 2),
+  { key: "bulk_price", label: "Bulk Price Updater" },
+  { key: "update_exam_date", label: "Update Exam Date" },
   { key: "exam_content", label: "Exam Content" },
   { key: "questions", label: "Questions" },
   { key: "engine_access", label: "Test Engine Access" },
@@ -270,6 +287,25 @@ const NAV = [
   { key: "contact_messages", label: "Contact Messages" },
   ...SECTIONS.slice(2),
 ];
+const NAV_ICONS = {
+  dashboard: "fa-gauge-high",
+  orders: "fa-bag-shopping",
+  vendors: "fa-building",
+  exams: "fa-graduation-cap",
+  bulk_price: "fa-tags",
+  update_exam_date: "fa-calendar-days",
+  exam_content: "fa-file-lines",
+  questions: "fa-circle-question",
+  engine_access: "fa-key",
+  exam_reviews: "fa-star",
+  contact_messages: "fa-envelope",
+  community_posts: "fa-comments",
+  community_replies: "fa-reply",
+  blog_posts: "fa-pen-nib",
+  coupons: "fa-ticket",
+  announcements: "fa-bullhorn",
+  sale_popups: "fa-percent",
+};
 let activeKey = "dashboard";
 let questionsInitialized = false;
 let questionsInitializing = false;
@@ -291,6 +327,244 @@ const fromLocalInput = (value) => (value ? new Date(value).toISOString() : null)
 
 function notice(message) {
   $("pageNotice").textContent = message || "";
+}
+
+async function loadVendorChoices() {
+  if (vendorChoicesLoaded) return;
+  vendorChoices = await fetchAll(() =>
+    sb.from("vendors").select("id,name").order("name").order("id"),
+  );
+  const options = [
+    '<option value="All vendors"></option>',
+    ...vendorChoices.map(
+      (vendor) =>
+        `<option value="${esc(vendor.name)} (${esc(vendor.id)})"></option>`,
+    ),
+  ].join("");
+  $("bulkVendorOptions").innerHTML = options;
+  $("dateVendorOptions").innerHTML = options;
+  vendorChoicesLoaded = true;
+}
+
+function resolveVendorChoice(value) {
+  const text = String(value || "").trim();
+  if (text.toLowerCase() === "all vendors") {
+    return { id: null, name: "All vendors", all: true };
+  }
+  const lower = text.toLowerCase();
+  return (
+    vendorChoices.find(
+      (vendor) =>
+        vendor.id.toLowerCase() === lower ||
+        vendor.name.toLowerCase() === lower ||
+        `${vendor.name} (${vendor.id})`.toLowerCase() === lower,
+    ) || null
+  );
+}
+
+function applyExamFilter(query, vendorId, examId = "") {
+  if (examId) return query.eq("id", examId);
+  if (vendorId) return query.eq("vendor_id", vendorId);
+  return query;
+}
+
+async function countFilteredExams(vendorId, examId = "") {
+  let query = sb.from("exams").select("id", { count: "exact", head: true });
+  query = applyExamFilter(query, vendorId, examId);
+  const { count, error } = await query;
+  if (error) throw error;
+  return count || 0;
+}
+
+async function countSaleExams(vendorId) {
+  let query = sb
+    .from("exams")
+    .select("id", { count: "exact", head: true })
+    .not("sale_price", "is", null);
+  if (vendorId) query = query.eq("vendor_id", vendorId);
+  const { count, error } = await query;
+  if (error) throw error;
+  return count || 0;
+}
+
+async function updateFilteredExams(payload, vendorId, examId = "") {
+  let query = sb.from("exams").update(payload).select("id");
+  query = applyExamFilter(query, vendorId, examId);
+  return query;
+}
+
+function confirmFilteredUpdate(summary, allVendors) {
+  if (allVendors) {
+    const typed = window.prompt(`${summary}\n\nType UPDATE ALL to continue.`);
+    return typed === "UPDATE ALL";
+  }
+  return window.confirm(summary);
+}
+
+function parseBulkPrice(input, label) {
+  const text = input.value.trim();
+  if (!text) return null;
+  if (!/^(?:0|[1-9]\d*)(?:\.\d{1,2})?$/.test(text)) {
+    throw new Error(`${label} must be greater than 0 with at most 2 decimals.`);
+  }
+  const value = Number(text);
+  if (!Number.isFinite(value) || value <= 0) {
+    throw new Error(`${label} must be greater than 0.`);
+  }
+  return value;
+}
+
+async function initBulkPrice() {
+  try {
+    await loadVendorChoices();
+  } catch (error) {
+    $("bulkPriceFeedback").textContent = `Could not load vendors: ${error.message}`;
+    return;
+  }
+  if (bulkPriceInitialized) return;
+  bulkPriceInitialized = true;
+  $("bulkPriceRun").addEventListener("click", async () => {
+    const feedback = $("bulkPriceFeedback");
+    const button = $("bulkPriceRun");
+    feedback.textContent = "Checking affected exams...";
+    button.disabled = true;
+    try {
+      const vendor = resolveVendorChoice($("bulkVendor").value);
+      if (!vendor) throw new Error("Choose a vendor from the list or select All vendors.");
+      const payload = {};
+      const pdf = parseBulkPrice($("bulkPdfPrice"), "PDF Price");
+      const engine = parseBulkPrice($("bulkEnginePrice"), "Engine Price");
+      const bundle = parseBulkPrice($("bulkBundlePrice"), "PDF + Test Engine Price");
+      if (pdf !== null) payload.price = pdf;
+      if (engine !== null) payload.simulator_price = engine;
+      if (bundle !== null) payload.bundle_price = bundle;
+      if (!Object.keys(payload).length) throw new Error("Enter at least one price.");
+
+      const affected = await countFilteredExams(vendor.id);
+      const saleCount = await countSaleExams(vendor.id);
+      const values = Object.entries(payload)
+        .map(([key, value]) => {
+          const label = key === "price" ? "PDF Price" : key === "simulator_price" ? "Engine Price" : "PDF + Test Engine Price";
+          return `${label}: $${value.toFixed(2)}`;
+        })
+        .join("\n");
+      const summary =
+        `Vendor: ${vendor.name}\nAffected exams: ${affected}\n\nNew values:\n${values}\n\n` +
+        `Warning: ${saleCount} affected exam(s) have a sale_price. It may override the PDF price. sale_price will not change.`;
+      if (!confirmFilteredUpdate(summary, vendor.all)) {
+        feedback.textContent = "Update canceled.";
+        return;
+      }
+      const { data, error } = await updateFilteredExams(payload, vendor.id);
+      if (error) throw error;
+      const updated = data?.length || 0;
+      feedback.textContent = updated
+        ? `Updated ${updated} exam(s).`
+        : "0 rows updated; no changes were made.";
+    } catch (error) {
+      console.error("Bulk price update failed:", error);
+      feedback.textContent = error.message || "Bulk price update failed.";
+    } finally {
+      button.disabled = false;
+    }
+  });
+}
+
+async function loadDateExams(vendorId) {
+  const select = $("dateExam");
+  select.replaceChildren(new Option("All exams in this vendor", ""));
+  if (!vendorId) {
+    select.disabled = true;
+    return;
+  }
+  select.disabled = true;
+  try {
+    const exams = await fetchAll(() =>
+      sb
+        .from("exams")
+        .select("id,name,exam_code")
+        .eq("vendor_id", vendorId)
+        .order("name")
+        .order("id"),
+    );
+    exams.forEach((exam) =>
+      select.append(
+        new Option(
+          [exam.exam_code, exam.name].filter(Boolean).join(": "),
+          exam.id,
+        ),
+      ),
+    );
+    select.disabled = false;
+  } catch (error) {
+    $("dateFeedback").textContent = `Could not load exams: ${error.message}`;
+  }
+}
+
+async function initUpdateDate() {
+  try {
+    await loadVendorChoices();
+  } catch (error) {
+    $("dateFeedback").textContent = `Could not load vendors: ${error.message}`;
+    return;
+  }
+  if (!updateDateInitialized) {
+    updateDateInitialized = true;
+    const now = new Date();
+    const months = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+    $("dateMonth").innerHTML = months
+      .map((month, index) => `<option value="${month}" ${index === now.getMonth() ? "selected" : ""}>${month}</option>`)
+      .join("");
+    const years = [];
+    for (let year = now.getFullYear() - 10; year <= now.getFullYear() + 10; year += 1) years.push(year);
+    $("dateYear").innerHTML = years
+      .map((year) => `<option value="${year}" ${year === now.getFullYear() ? "selected" : ""}>${year}</option>`)
+      .join("");
+    $("dateVendor").addEventListener("change", async () => {
+      const vendor = resolveVendorChoice($("dateVendor").value);
+      if (!vendor) {
+        $("dateExam").replaceChildren(new Option("Select a vendor first", ""));
+        $("dateExam").disabled = true;
+        return;
+      }
+      await loadDateExams(vendor.all ? "" : vendor.id);
+    });
+    $("dateRun").addEventListener("click", async () => {
+      const feedback = $("dateFeedback");
+      const button = $("dateRun");
+      feedback.textContent = "Checking affected exams...";
+      button.disabled = true;
+      try {
+        const vendor = resolveVendorChoice($("dateVendor").value);
+        if (!vendor) throw new Error("Choose a vendor from the list or select All vendors.");
+        const examId = vendor.all ? "" : $("dateExam").value;
+        const updatedYear = `${$("dateMonth").value} ${$("dateYear").value}`;
+        const affected = await countFilteredExams(vendor.id, examId);
+        const summary =
+          `Vendor: ${vendor.name}\nExam: ${examId ? $("dateExam").selectedOptions[0].textContent : "All exams"}\n` +
+          `Affected exams: ${affected}\nNew updated_year: ${updatedYear}`;
+        if (!confirmFilteredUpdate(summary, vendor.all)) {
+          feedback.textContent = "Update canceled.";
+          return;
+        }
+        const { data, error } = await updateFilteredExams(
+          { updated_year: updatedYear },
+          vendor.id,
+          examId,
+        );
+        if (error) throw error;
+        const updated = data?.length || 0;
+        feedback.textContent = updated
+          ? `Updated ${updated} exam(s) to ${updatedYear}.`
+          : "0 rows updated; no changes were made.";
+      } catch (error) {
+        console.error("Exam date update failed:", error);
+        feedback.textContent = error.message || "Exam date update failed.";
+      } finally {
+        button.disabled = false;
+      }
+    });
+  }
 }
 
 function showView(name) {
@@ -355,7 +629,9 @@ document.querySelectorAll("[data-logout]").forEach((button) => {
 function buildNav() {
   $("adminNav").innerHTML = NAV.map(
     (s) =>
-      `<button type="button" data-section="${s.key}" class="${s.key === activeKey ? "active" : ""}">${esc(s.label)}</button>`,
+      `<button type="button" data-section="${s.key}" class="${s.key === activeKey ? "active" : ""}">
+        <i class="fa-solid ${NAV_ICONS[s.key]} adm-icon me-1" aria-hidden="true"></i>${esc(s.label)}
+      </button>`,
   ).join("");
 }
 
@@ -375,6 +651,34 @@ async function selectSection(key) {
 
   $("viewQuestions").hidden = true;
   $("viewEngineAccess").hidden = true;
+  $("viewBulkPrice").hidden = true;
+  $("viewUpdateDate").hidden = true;
+
+  if (key === "bulk_price") {
+    $("viewSection").hidden = true;
+    $("addNew").hidden = true;
+    examContent.close();
+    examReviews.close();
+    contactMessages.close();
+    dashboard.close();
+    orders.close();
+    $("viewBulkPrice").hidden = false;
+    await initBulkPrice();
+    return;
+  }
+
+  if (key === "update_exam_date") {
+    $("viewSection").hidden = true;
+    $("addNew").hidden = true;
+    examContent.close();
+    examReviews.close();
+    contactMessages.close();
+    dashboard.close();
+    orders.close();
+    $("viewUpdateDate").hidden = false;
+    await initUpdateDate();
+    return;
+  }
 
   if (key === "questions") {
     $("viewSection").hidden = true;
@@ -609,6 +913,8 @@ async function loadRows() {
     return;
   }
   rows = data || [];
+  tablePage = 0;
+  $("tableSearch").value = "";
   renderTable();
 }
 
@@ -625,8 +931,26 @@ function cellText(key, value) {
 
 function renderTable() {
   $("tableHead").innerHTML = `<tr>${section.cols.map(([, label]) => `<th>${esc(label)}</th>`).join("")}<th class="text-end">Actions</th></tr>`;
-  $("tableEmpty").hidden = rows.length > 0;
-  const visibleRows = rows.slice(0, 100);
+  const searchEnabled = Array.isArray(section.search);
+  $("tableSearchWrap").hidden = !searchEnabled;
+  $("tablePager").hidden = !searchEnabled;
+  const term = searchEnabled ? $("tableSearch").value.trim().toLowerCase() : "";
+  const filteredRows = searchEnabled
+    ? rows.filter((row) =>
+        section.search.some((key) =>
+          String(row[key] ?? "").toLowerCase().includes(term),
+        ),
+      )
+    : rows;
+  const pageCount = Math.max(1, Math.ceil(filteredRows.length / TABLE_PAGE_SIZE));
+  tablePage = Math.min(tablePage, pageCount - 1);
+  const start = tablePage * TABLE_PAGE_SIZE;
+  const visibleRows = filteredRows.slice(start, start + TABLE_PAGE_SIZE);
+  $("tableEmpty").hidden = filteredRows.length > 0;
+  $("tableCount").textContent = `${filteredRows.length} row${filteredRows.length === 1 ? "" : "s"}`;
+  $("tablePage").textContent = `Page ${tablePage + 1} of ${pageCount}`;
+  $("tablePrev").disabled = tablePage === 0;
+  $("tableNext").disabled = tablePage >= pageCount - 1;
   $("tableBody").innerHTML = visibleRows
     .map((row) => {
       const quick = (section.quick || [])
@@ -642,10 +966,23 @@ function renderTable() {
       </tr>`;
     })
     .join("");
-  if (rows.length > visibleRows.length) {
-    notice(`Showing the first ${visibleRows.length} of ${rows.length} rows. Use the section filters or search to narrow the list.`);
-  }
+  if (!searchEnabled) $("tablePager").hidden = true;
 }
+
+$("tableSearch").addEventListener("input", () => {
+  tablePage = 0;
+  renderTable();
+});
+
+$("tablePrev").addEventListener("click", () => {
+  tablePage = Math.max(0, tablePage - 1);
+  renderTable();
+});
+
+$("tableNext").addEventListener("click", () => {
+  tablePage += 1;
+  renderTable();
+});
 
 $("tableBody").addEventListener("click", async (event) => {
   const button = event.target.closest("button");
@@ -700,6 +1037,14 @@ function fieldHTML(f, value, ctx) {
   const locked = ctx.isEdit && f.readonlyOnEdit ? "disabled" : "";
 
   switch (f.type) {
+    case "richtext":
+      return `<div class="mb-3">${label}
+        <textarea id="${id}" hidden ${req}></textarea>
+        <div class="blog-editor-wrap">
+          <div id="blogEditor" class="blog-editor"></div>
+        </div>
+        <div class="form-text" id="blogEditorStatus" role="status">${hint ? hint.replace(/^<div class="form-text">|<\/div>$/g, "") : ""}</div>
+      </div>`;
     case "checkbox":
       return `<div class="form-check form-switch mb-3">
         <input class="form-check-input" type="checkbox" id="${id}" ${value ? "checked" : ""}>
@@ -764,6 +1109,7 @@ async function openForm(row) {
     .map((f) => fieldHTML(f, row ? row[f.name] : f.default, ctx))
     .join("");
   if (section.onOpen) section.onOpen(row);
+  if (section.key === "blog_posts") initBlogEditor(row?.content || "");
   if (section.key === "exams") {
     const enabled = $("f_engine_enabled");
     const simulator = $("f_simulator_price")?.closest(".mb-3");
@@ -817,6 +1163,134 @@ async function openForm(row) {
     syncEngineFields();
   }
   formModal.show();
+}
+
+function editorHasContent(editor) {
+  return editor
+    .getContents()
+    .ops.some((operation) =>
+      typeof operation.insert === "string"
+        ? operation.insert.trim().length > 0
+        : Boolean(operation.insert),
+    );
+}
+
+function plainTextToEditor(value) {
+  const text = String(value || "");
+  if (/^\s*</.test(text) && /<[^>]+>/i.test(text)) {
+    contentEditor.clipboard.dangerouslyPasteHTML(0, text, "api");
+    return;
+  }
+  contentEditor.setText(text);
+}
+
+function allowedLinkUrl(url) {
+  const value = String(url || "").trim();
+  return /^(?:https?:\/\/|mailto:)/i.test(value) ? value : "";
+}
+
+async function uploadBlogEditorImage(file) {
+  if (file.size > MAX_IMAGE_BYTES) {
+    throw new Error("Image is larger than 2 MB. Choose a smaller one.");
+  }
+  if (!["image/jpeg", "image/png", "image/webp"].includes(file.type)) {
+    throw new Error("Only JPG, PNG and WebP images are supported.");
+  }
+  const safeName = file.name.toLowerCase().replace(/[^a-z0-9.\-_]/g, "-");
+  const path = `blog/${Date.now()}-${safeName}`;
+  const { error } = await sb.storage.from(BUCKET).upload(path, file, {
+    cacheControl: "3600",
+    upsert: false,
+  });
+  if (error) throw error;
+  const { data } = sb.storage.from(BUCKET).getPublicUrl(path);
+  return data.publicUrl;
+}
+
+function insertBlogEditorImage(url, alt) {
+  const range = contentEditor.getSelection(true);
+  contentEditor.insertEmbed(range.index, "image", url, "user");
+  const image = [...contentEditor.root.querySelectorAll("img")].find(
+    (item) => item.getAttribute("src") === url,
+  );
+  if (image) image.setAttribute("alt", alt);
+  contentEditor.setSelection(range.index + 1, 0, "user");
+}
+
+function initBlogEditor(value) {
+  contentEditor = new window.Quill("#blogEditor", {
+    theme: "snow",
+    modules: {
+      toolbar: [
+        [{ header: [false, 1, 2, 3, 4, 5, 6] }],
+        ["bold", "italic", "underline", "strike"],
+        [{ list: "ordered" }, { list: "bullet" }],
+        ["blockquote", "code-block"],
+        [{ align: [] }],
+        ["link", "image"],
+        ["undo", "redo"],
+        ["clean"],
+      ],
+    },
+  });
+
+  const Link = window.Quill.import("formats/link");
+  Link.sanitize = allowedLinkUrl;
+
+  const toolbar = contentEditor.getModule("toolbar");
+  toolbar.addHandler("image", async () => {
+    const status = $("blogEditorStatus");
+    const alt = window.prompt("Alt text for this image:");
+    if (alt === null) return;
+    if (!alt.trim()) {
+      status.textContent = "Alt text is required for an image.";
+      return;
+    }
+    const pastedUrl = window.prompt(
+      "Paste an HTTPS image URL, or leave blank to choose a file:",
+    );
+    if (pastedUrl === null) return;
+    try {
+      let url = pastedUrl.trim();
+      if (url) {
+        if (!/^https:\/\//i.test(url)) {
+          throw new Error("Pasted image URLs must start with https://.");
+        }
+      } else {
+        const input = document.createElement("input");
+        input.type = "file";
+        input.accept = "image/jpeg,image/png,image/webp";
+        input.hidden = true;
+        document.body.append(input);
+        const file = await new Promise((resolve) => {
+          input.addEventListener("change", () => resolve(input.files?.[0] || null), {
+            once: true,
+          });
+          input.addEventListener(
+            "cancel",
+            () => resolve(null),
+            { once: true },
+          );
+          input.click();
+        });
+        input.remove();
+        if (!file) return;
+        status.textContent = "Uploading image...";
+        url = await uploadBlogEditorImage(file);
+      }
+      insertBlogEditorImage(url, alt.trim());
+      status.textContent = "Image added.";
+    } catch (error) {
+      console.error("Blog image insert failed:", error);
+      status.textContent = error.message || "Image could not be added.";
+    }
+  });
+
+  plainTextToEditor(value);
+  contentEditor.on("text-change", () => {
+    $("f_content").value = contentEditor.root.innerHTML;
+  });
+  $("f_content").value = contentEditor.root.innerHTML;
 }
 
 // Image upload (Supabase Storage)
@@ -899,6 +1373,20 @@ $("recordForm").addEventListener("submit", async (event) => {
       }
     }
     const payload = collect();
+    if (
+      section.key === "blog_posts" &&
+      (!payload.content || !editorHasContent(contentEditor))
+    ) {
+      throw new Error("Content is required.");
+    }
+    if (
+      section.key === "blog_posts" &&
+      contentEditor.root.querySelector('img[src^="data:"]')
+    ) {
+      throw new Error(
+        "Base64 images are not supported. Upload the image or paste an HTTPS URL.",
+      );
+    }
     if (section.key === "exams") {
       for (const name of ["simulator_price", "bundle_price"]) {
         if (

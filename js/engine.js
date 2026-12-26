@@ -494,12 +494,36 @@ function showResults(autoSubmitted) {
   const score = quizQuestions.length ? Math.round((correctCount / quizQuestions.length) * 100) : 0;
   const passing = Math.max(1, Math.min(100, Number($("enginePassing").value) || 70));
   const passed = score >= passing;
+  const unansweredCount = quizQuestions.filter(
+    (question) =>
+      question.type !== "self_check" && !(answers[question.id] || []).length,
+  ).length;
+  const incorrectCount = quizQuestions.length - correctCount - unansweredCount;
 
   $("engineResultSummary").innerHTML = `
     <div class="engine-kicker">${autoSubmitted ? "TIME EXPIRED · " : ""}QUIZ RESULT</div>
-    <h2>${score}%</h2>
-    <p>${correctCount} of ${quizQuestions.length} correct · Required ${passing}%</p>
-    <strong>${passed ? "Passed" : "Not passed"}</strong>
+    <div class="engine-result-score">${score}%</div>
+    <div class="engine-result-correct">${correctCount} of ${quizQuestions.length} correct</div>
+    <div class="engine-result-status ${passed ? "passed" : "failed"}">
+      <i class="fa-solid ${passed ? "fa-circle-check" : "fa-circle-xmark"}" aria-hidden="true"></i>
+      ${passed ? "Passed" : "Not passed"}
+    </div>
+    <div class="engine-result-progress" role="img" aria-label="Score ${score}%. Pass mark ${passing}%">
+      <div class="engine-result-progress-track">
+        <span class="engine-result-progress-score" style="width:${score}%"></span>
+        <span class="engine-result-pass-mark" style="left:${passing}%"></span>
+      </div>
+      <div class="engine-result-progress-labels">
+        <span>0%</span>
+        <span>Pass mark ${passing}%</span>
+        <span>100%</span>
+      </div>
+    </div>
+    <div class="engine-result-counts">
+      <span><strong>${correctCount}</strong> Correct</span>
+      <span><strong>${incorrectCount}</strong> Incorrect</span>
+      <span><strong>${unansweredCount}</strong> Unanswered</span>
+    </div>
   `;
 
   renderReview();
@@ -512,25 +536,63 @@ async function renderReview() {
     const question = quizQuestions[index];
     const correct = isCorrect(question);
     const selectedIds = answers[question.id] || [];
+    const unanswered = question.type !== "self_check" && !selectedIds.length;
     const questionOptions = optionsFor(question.id);
     const questionImages = await imageMarkup(question.question_images);
     const explanationImages = await imageMarkup(question.explanation_images);
-    const selectedText = question.type === "self_check"
-      ? "Self-check"
-      : questionOptions.filter((option) => selectedIds.includes(option.id)).map((option) => option.option_text).join(", ") || "Not answered";
-    const correctText = question.type === "self_check"
-      ? "Self-check"
-      : questionOptions.filter((option) => option.is_correct).map((option) => option.option_text).join(", ");
+    const status = unanswered ? "Not answered" : correct ? "Correct" : "Incorrect";
+    const statusClass = unanswered ? "unanswered" : correct ? "correct" : "incorrect";
+    const statusIcon = unanswered ? "fa-minus" : correct ? "fa-check" : "fa-xmark";
+    let optionsHtml = "";
+    if (question.type === "self_check") {
+      optionsHtml = `<div class="engine-review-self-check">Self-check question — review the explanation below.</div>`;
+    } else {
+      optionsHtml = `<div class="engine-review-options">${questionOptions.map((option, optionIndex) => {
+        const selected = selectedIds.includes(option.id);
+        const optionCorrect = Boolean(option.is_correct);
+        let state = "neutral";
+        let label = "";
+        let icon = "";
+        if (optionCorrect) {
+          state = "correct";
+          label = "Correct answer";
+          icon = "fa-check";
+        }
+        if (selected && optionCorrect) {
+          label = "Your answer - Correct";
+        } else if (selected) {
+          state = "wrong";
+          label = "Your answer";
+          icon = "fa-xmark";
+        }
+        return `<div class="engine-review-option ${state}">
+          <span class="engine-review-letter">${String.fromCharCode(65 + optionIndex)}</span>
+          <span class="engine-review-option-text">${esc(option.option_text)}</span>
+          ${label ? `<span class="engine-review-option-label"><i class="fa-solid ${icon}" aria-hidden="true"></i>${label}</span>` : ""}
+        </div>`;
+      }).join("")}</div>`;
+    }
     const item = elReview("div", "engine-review-item");
     item.innerHTML = `
-      <strong>${index + 1}. ${esc(question.question_text || "(Image question)")}</strong>
+      <div class="engine-review-head">
+        <div>
+          <div class="engine-review-number">Question ${index + 1}</div>
+          <h3>${esc(question.question_text || "(Image question)")}</h3>
+        </div>
+        <span class="engine-review-status ${statusClass}">
+          <i class="fa-solid ${statusIcon}" aria-hidden="true"></i>${status}
+        </span>
+      </div>
       ${questionImages}
       ${question.text_after_images ? `<p>${esc(question.text_after_images)}</p>` : ""}
-      <div>Your answer: ${esc(selectedText)}</div>
-      <div>Correct answer: ${esc(correctText)}</div>
-      <div>${correct ? "Correct" : "Incorrect"}</div>
-      ${question.explanation ? `<div class="engine-explanation">${esc(question.explanation)}</div>` : ""}
-      ${explanationImages}
+      ${optionsHtml}
+      ${question.explanation || explanationImages
+        ? `<section class="engine-review-explanation">
+            <h4>Explanation</h4>
+            ${question.explanation ? `<p>${esc(question.explanation)}</p>` : ""}
+            ${explanationImages}
+          </section>`
+        : ""}
     `;
     container.append(item);
   }

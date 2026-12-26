@@ -44,6 +44,56 @@ const metaLine = (post) =>
     post.author ? ` · ${esc(post.author)}` : ""
   }`;
 
+const looksLikeHtml = (value) =>
+  /<\s*(?:p|br|h[1-6]|ul|ol|li|blockquote|pre|code|a|strong|em|u|s|img)\b/i.test(
+    value,
+  );
+
+const plainTextToHtml = (value) =>
+  String(value || "")
+    .split(/\n\s*\n/)
+    .map((paragraph) =>
+      paragraph
+        .split("\n")
+        .map((line) => esc(line))
+        .join("<br>"),
+    )
+    .filter(Boolean)
+    .map((paragraph) => `<p>${paragraph}</p>`)
+    .join("");
+
+function sanitizePostContent(value) {
+  const raw = String(value || "");
+  if (!window.DOMPurify) {
+    throw new Error("Content sanitizer is unavailable.");
+  }
+  const clean = window.DOMPurify.sanitize(
+    looksLikeHtml(raw) ? raw : plainTextToHtml(raw),
+    {
+      USE_PROFILES: { html: true },
+      FORBID_TAGS: ["script", "iframe", "object", "embed", "style"],
+      ALLOWED_URI_REGEXP:
+        /^(?:(?:https?|mailto):|[^a-z]|[a-z+.\-]+(?:[^a-z+.\-:]|$))/i,
+    },
+  );
+  const template = document.createElement("template");
+  template.innerHTML = clean;
+  template.content.querySelectorAll("a").forEach((link) => {
+    const href = link.getAttribute("href") || "";
+    if (!/^(?:https?:\/\/|mailto:)/i.test(href)) {
+      link.removeAttribute("href");
+    }
+    if (link.target === "_blank") {
+      link.rel = "noopener noreferrer";
+    }
+  });
+  template.content.querySelectorAll("img").forEach((image) => {
+    image.loading = "lazy";
+    image.decoding = "async";
+  });
+  return template.innerHTML;
+}
+
 /* ---------------- LIST PAGE ---------------- */
 async function initList() {
   const grid = document.getElementById("blogGrid");
@@ -156,12 +206,14 @@ async function initPost() {
   const description = document.querySelector('meta[name="description"]');
   if (description) description.content = post.excerpt;
 
-  const paragraphs = String(post.content)
-    .split(/\n\s*\n/)
-    .map((p) => p.trim())
-    .filter(Boolean)
-    .map((p) => `<p>${esc(p)}</p>`)
-    .join("");
+  let content;
+  try {
+    content = sanitizePostContent(post.content);
+  } catch (error) {
+    console.error("Article content could not be sanitized:", error);
+    root.innerHTML = `<p class="blogx-status">The article could not be displayed safely. Please try again later.</p>`;
+    return;
+  }
   const coverImage = rootAssetUrl(post.cover_image);
 
   root.innerHTML = `
@@ -172,7 +224,7 @@ async function initPost() {
       <div class="blogx-meta">${metaLine(post)}</div>
     </div>
     ${coverImage ? `<img class="blogx-article-cover" src="${esc(coverImage)}" alt="${esc(post.title)}" decoding="async">` : ""}
-    <div class="blogx-article-body">${paragraphs}</div>
+    <div class="blogx-article-body">${content}</div>
     <p class="blogx-disclaimer">Articles are general guidance; verify program specifics with official providers.</p>`;
 }
 
