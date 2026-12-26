@@ -12,6 +12,16 @@ function rootAssetUrl(value, fallback) {
   return `/${url.replace(/^(?:\.\.\/|\.\/)+/, "")}`;
 }
 
+async function fetchAll(makeQuery) {
+  const all = [];
+  for (let from = 0; ; from += 1000) {
+    const { data, error } = await makeQuery().range(from, from + 999);
+    if (error) throw error;
+    all.push(...(data || []));
+    if (!data || data.length < 1000) return all;
+  }
+}
+
 function toVendor(row) {
   return {
     id: row.id,
@@ -43,12 +53,14 @@ function toVendor(row) {
 }
 
 async function loadVendors() {
-  const { data, error } = await supabaseClient
-    .from("vendors")
-    .select("*, certifications(*)")
-    .order("name");
-  if (error) throw error;
-  if (!data || !data.length) throw new Error("vendors table is empty");
+  const data = await fetchAll(() =>
+    supabaseClient
+      .from("vendors")
+      .select("*, certifications(*)")
+      .order("name")
+      .order("id"),
+  );
+  if (!data.length) throw new Error("vendors table is empty");
   window.VENDORS = data.map(toVendor);
 }
 
@@ -60,6 +72,11 @@ function toExam(row) {
   const article = window.buildExamArticle
     ? window.buildExamArticle(vendorName)
     : null;
+  const normalPrice = Number(row.price);
+  const sale = row.sale_price === null || row.sale_price === undefined || row.sale_price === ""
+    ? null
+    : Number(row.sale_price);
+  const onSale = Number.isFinite(normalPrice) && sale !== null && Number.isFinite(sale) && sale > 0 && sale < normalPrice;
   return {
     id: row.id,
     slug: row.slug || row.id,
@@ -72,7 +89,8 @@ function toExam(row) {
     detailDescription: row.detail_description || row.short_description || "",
     questionCount: row.question_count || "",
     updatedYear: row.updated_year || "2026",
-    price: row.price,
+    price: onSale ? sale : normalPrice,
+    originalPrice: onSale ? normalPrice : null,
     engineEnabled: row.engine_enabled === true,
     simulatorPrice: row.simulator_price,
     bundlePrice: row.bundle_price,
@@ -85,13 +103,15 @@ function toExam(row) {
 }
 
 async function loadExams() {
-  const { data, error } = await supabaseClient
-    .from("exams")
-    .select("*")
-    .eq("is_published", true)
-    .order("name");
-  if (error) throw error;
-  if (!data || !data.length) throw new Error("exams table is empty");
+  const data = await fetchAll(() =>
+    supabaseClient
+      .from("exams")
+      .select("*")
+      .eq("is_published", true)
+      .order("name")
+      .order("id"),
+  );
+  if (!data.length) throw new Error("exams table is empty");
   const exams = data.map(toExam);
   window.EXAMS = window.ExamRoutes
     ? window.ExamRoutes.assignExamSlugs(exams, window.VENDORS || [])
@@ -100,13 +120,15 @@ async function loadExams() {
 
 // Sirf published exam content (RLS bhi yehi guarantee karti hai). exam_id -> row
 async function loadExamContent() {
-  const { data, error } = await supabaseClient
-    .from("exam_content")
-    .select(
-      "exam_id, meta_title, meta_description, meta_keywords, faqs, demo_questions, scenarios, article_html",
-    )
-    .eq("status", "published");
-  if (error) throw error;
+  const data = await fetchAll(() =>
+    supabaseClient
+      .from("exam_content")
+      .select(
+        "exam_id, meta_title, meta_description, meta_keywords, faqs, demo_questions, scenarios, article_html",
+      )
+      .eq("status", "published")
+      .order("exam_id"),
+  );
   const map = {};
   (data || []).forEach((row) => {
     map[row.exam_id] = row;

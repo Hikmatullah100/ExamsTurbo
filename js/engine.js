@@ -79,12 +79,28 @@ async function imageMarkup(values) {
 }
 
 async function loadCatalog() {
+  async function fetchAll(makeQuery) {
+    const all = [];
+    for (let from = 0; ; from += 1000) {
+      const { data, error } = await makeQuery().range(from, from + 999);
+      if (error) throw error;
+      all.push(...(data || []));
+      if (!data || data.length < 1000) return all;
+    }
+  }
+
   const [vendorResult, examResult] = await Promise.all([
-    sb.from("vendors").select("id,name").order("name"),
-    sb.from("exams").select("id,name,exam_code,vendor_id,cover_image,question_count,simulator_price,bundle_price,engine_enabled").eq("is_published", true).eq("engine_enabled", true).order("name"),
+    fetchAll(() => sb.from("vendors").select("id,name").order("name").order("id")).then((data) => ({ data })),
+    fetchAll(() =>
+      sb
+        .from("exams")
+        .select("id,slug,name,exam_code,vendor_id,cover_image,question_count,simulator_price,bundle_price,engine_enabled")
+        .eq("is_published", true)
+        .eq("engine_enabled", true)
+        .order("name")
+        .order("id"),
+    ).then((data) => ({ data })),
   ]);
-  if (vendorResult.error) throw vendorResult.error;
-  if (examResult.error) throw examResult.error;
   vendors = vendorResult.data || [];
   exams = (examResult.data || []).filter((exam) => exam.engine_enabled === true);
 
@@ -97,11 +113,23 @@ async function loadCatalog() {
 
   const param = new URLSearchParams(window.location.search);
   const requested = param.get("exam") || param.get("examId") || "";
-  const requestedExam = requested ? await sb
-    .from("exams")
-    .select("id,engine_enabled")
-    .eq("id", requested)
-    .maybeSingle() : null;
+  let requestedExam = null;
+  if (requested) {
+    const byId = await sb
+      .from("exams")
+      .select("id,slug,engine_enabled")
+      .eq("id", requested)
+      .eq("is_published", true)
+      .maybeSingle();
+    requestedExam = byId.data
+      ? byId
+      : await sb
+          .from("exams")
+          .select("id,slug,engine_enabled")
+          .eq("slug", requested)
+          .eq("is_published", true)
+          .maybeSingle();
+  }
   if (requested && (!requestedExam || requestedExam.error || requestedExam.data?.engine_enabled !== true)) {
     setStatus("Test Engine is not available for this exam.");
     $("engineSetup").hidden = true;
@@ -110,8 +138,9 @@ async function loadCatalog() {
     $("engineExamName").textContent = "Test Engine unavailable";
     $("engineQuestionCount").textContent = "";
   }
-  const selected = requested && exams.find((exam) => exam.id === requested)
-    ? requested
+  const selected = requested && exams.find((exam) =>
+    exam.id === requested || exam.slug === requested)
+    ? exams.find((exam) => exam.id === requested || exam.slug === requested).id
     : "";
   if (selected) {
     picker.value = selected;
@@ -150,15 +179,33 @@ async function selectExam(examId) {
     : Number(currentExam.bundle_price);
   $("enginePriceSummary").textContent =
     `Simulator: $${simulatorPrice.toFixed(2)} · Bundle: $${bundlePrice.toFixed(2)} · 3 months`;
-  $("engineExit").href = `/vendors/?vendor=${encodeURIComponent(currentExam.vendor_id)}#vendors`;
+  const params = new URLSearchParams(window.location.search);
+  const embedded = params.get("embed") === "1";
+  $("engineExit").href = embedded
+    ? window.location.href
+    : `/vendors/?vendor=${encodeURIComponent(currentExam.vendor_id)}#vendors`;
+  if (embedded) {
+    $("engineExit").addEventListener("click", (event) => {
+      event.preventDefault();
+      window.parent.postMessage(
+        { type: "examsTurboCloseEngine" },
+        window.location.origin,
+      );
+    });
+  }
 
-  try {
-    const { data, error } = await sb.rpc("engine_has_access", { p_exam_id: examId });
-    if (error) throw error;
-    hasAccess = data === true;
-  } catch (error) {
+  const forceDemo = params.get("embed") === "1" || params.get("demo") === "1";
+  if (forceDemo) {
     hasAccess = false;
-    setStatus(`Access could not be verified: ${error.message}`);
+  } else {
+    try {
+      const { data, error } = await sb.rpc("engine_has_access", { p_exam_id: examId });
+      if (error) throw error;
+      hasAccess = data === true;
+    } catch (error) {
+      hasAccess = false;
+      setStatus(`Access could not be verified: ${error.message}`);
+    }
   }
 
   $("engineAccessStatus").textContent = "";

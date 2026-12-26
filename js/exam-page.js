@@ -99,19 +99,36 @@ import "./data-loader.js";
 
   function applyExam(exam, fullPage) {
     const initialDemoButton = document.getElementById("examDemoButton");
-    if (initialDemoButton) initialDemoButton.hidden = exam.engineEnabled !== true;
-    const initialOptions = document.getElementById("examProductOptions");
-    if (initialOptions) initialOptions.hidden = exam.engineEnabled !== true;
-    setText(".vendor-exam-information .section-kicker", exam.vendor);
+    if (initialDemoButton) initialDemoButton.hidden = false;
+    const vendorLink = document.getElementById("vendorExamVendorLink");
+    if (vendorLink) {
+      vendorLink.textContent = exam.vendor;
+      vendorLink.href = `/vendors/?vendor=${encodeURIComponent(exam.vendorId)}#vendors`;
+    }
     setText("#vendorExamDetailTitle", exam.examTitle);
-    const metrics = document.querySelectorAll(".vendor-exam-metrics strong");
-    [
-      exam.examCode || "Not specified",
-      exam.questionCount || "Not specified",
-      exam.updatedYear || "2026",
-    ].forEach((value, index) => {
-      if (metrics[index]) metrics[index].textContent = value;
-    });
+    const fileFormat = Array.isArray(exam.formats)
+      ? (exam.formats.filter((value) => typeof value === "string" && value.trim()).join(", ") || "PDF")
+      : "PDF";
+    const metricItems = [
+      ["Exam Code", exam.examCode],
+      ["Vendor", exam.vendor],
+      ["File Format", fileFormat],
+      ["Content Update", exam.updatedYear],
+      ["Questions", exam.questionCount],
+      ["Product Type", "Digital Practice Material"],
+      ["Access", exam.accessType],
+    ].filter(([, value]) => String(value || "").trim());
+    const metrics = document.getElementById("vendorExamMetrics");
+    if (metrics) {
+      metrics.innerHTML = metricItems.map(([label, value], index) => {
+        const safeValue = esc(value);
+        const fullWidth = index === 0 ? " exam-info-full" : "";
+        const vendorValue = label === "Vendor"
+          ? `<a href="/vendors/?vendor=${encodeURIComponent(exam.vendorId)}#vendors">${safeValue}</a>`
+          : safeValue;
+        return `<div class="${fullWidth ? "exam-info-full" : ""}"><span>${esc(label)}</span><strong>${vendorValue}</strong></div>`;
+      }).join("");
+    }
     setText(".vendor-exam-description", exam.detailDescription || "");
     const benefits = $(".vendor-exam-benefits");
     if (benefits) {
@@ -210,25 +227,39 @@ import "./data-loader.js";
 
   let selectedProduct = "pdf";
 
+  function getSelectedProductData() {
+    const prices = window.__examPrices || {};
+    if (selectedProduct === "engine") {
+      return { cartProduct: "engine", price: Number(prices.engine) };
+    }
+    if (selectedProduct === "bundle") {
+      return { cartProduct: "bundle", price: Number(prices.bundle) };
+    }
+    return { cartProduct: "pdf", price: Number(current.price) };
+  }
+
   function addToCart(openCart) {
-    if (selectedProduct !== "pdf") return;
+    if (selectedProduct === "engine" && current.engineEnabled !== true) return;
+    if (selectedProduct === "bundle" && current.engineEnabled !== true) return;
     if (!window.CertiCart?.add) {
       status.textContent =
         "Cart integration is unavailable. The item was not added.";
       return;
     }
+    const productData = getSelectedProductData();
+    if (!productData) return;
     window.CertiCart.add(
       {
         id: current.id,
         name: current.examTitle,
         code: current.examCode,
-        price: current.price,
-        product: "pdf",
+        price: productData.price,
+        product: productData.cartProduct,
       },
       current.vendor,
     );
     status.textContent = `${current.examTitle} added to your cart.`;
-    if (openCart) document.getElementById("openCart")?.click();
+    if (openCart) window.location.href = "/checkout.html";
   }
 
   document
@@ -266,7 +297,7 @@ import "./data-loader.js";
       document.body.appendChild(overlay);
     }
     document.getElementById("engineInlineFrame").src =
-      `/engine/?exam=${encodeURIComponent(current.id)}&embed=1&v=20261225-0644`;
+      `/engine/?exam=${encodeURIComponent(current.id)}&embed=1&demo=1&v=20261226-0029`;
     overlay.classList.add("open");
     document.body.style.overflow = "hidden";
     overlay.addEventListener("mousedown", (event) => {
@@ -288,55 +319,22 @@ import "./data-loader.js";
     document.body.style.overflow = "";
   }
 
-  async function renderProductOptions() {
-    if (current.engineEnabled !== true) {
-      const detail = document.querySelector(".vendor-exam-detail");
-      const pdfPrice = Number(current.price);
-      const questionCount = current.questionCount || "Not specified";
-      const access = current.accessType || "Instant Access";
-      let options = document.getElementById("examProductOptions");
-      if (detail) {
-        if (!options) {
-          options = document.createElement("section");
-          options.id = "examProductOptions";
-          const article = document.getElementById("vendorExamArticle");
-          detail.insertBefore(options, article);
-        }
-        options.hidden = false;
-        options.className = "exam-product-options exam-product-options-pdf-only";
-        options.innerHTML = `
-          <div class="etbar">
-            <i class="etbar-icon fa-solid fa-file-pdf"></i>
-            <div class="etbar-info">
-              <div class="etbar-title">PDF Study Guide</div>
-              <ul class="etbar-list">
-                <li>Digital study guide</li>
-                <li>${esc(questionCount)} questions</li>
-                <li>Access: ${esc(access)}</li>
-              </ul>
-            </div>
-            <div class="etbar-price">$${pdfPrice.toFixed(2)}</div>
-            <button type="button" class="etbar-btn">Buy PDF</button>
-          </div>
-        `;
-      }
-      const purchasePanel = document.getElementById("examPurchasePanel");
-      if (purchasePanel) purchasePanel.hidden = false;
-      const demoButton = document.getElementById("examDemoButton");
-      if (demoButton) demoButton.remove();
-      const buyButton = document.getElementById("buyExamNow");
-      const addButton = document.getElementById("addExamToCart");
-      if (buyButton) {
-        buyButton.disabled = false;
-        buyButton.textContent = `Buy Now for $${Number(current.price).toFixed(2)}`;
-      }
-      if (addButton) {
-        addButton.disabled = false;
-        addButton.innerHTML = '<i class="fa-solid fa-cart-plus me-2"></i>Add to Cart';
-      }
-      document.querySelector(".exam-product-options-pdf-only .etbar-btn")?.addEventListener("click", () => addToCart(true));
-      return;
+  async function hasActiveDemoQuestions() {
+    if (!window.supabaseClient) {
+      throw new Error("Supabase is unavailable.");
     }
+    const { data, error } = await window.supabaseClient
+      .from("engine_questions")
+      .select("id")
+      .eq("exam_id", current.id)
+      .eq("is_demo", true)
+      .eq("is_active", true)
+      .limit(1);
+    if (error) throw error;
+    return Array.isArray(data) && data.length > 0;
+  }
+
+  async function renderProductOptions() {
     await loadEngineConfig().catch(() => {});
     const config = window.TEST_ENGINE_CONFIG || {};
     const enginePrice = Number(config.ENGINE_PRICE || 60);
@@ -355,143 +353,124 @@ import "./data-loader.js";
     const saving = pdfPrice + examEnginePrice - examBundlePrice;
     const questionCount = current.questionCount || "Not specified";
     const access = current.accessType || "Instant Access";
+    const engineAvailable = current.engineEnabled === true;
+    let demoAvailable = false;
+    if (engineAvailable) {
+      try {
+        demoAvailable = await hasActiveDemoQuestions();
+      } catch (error) {
+        status.textContent =
+          `Simulator demo could not be checked: ${error.message}`;
+      }
+    }
 
     const detail = document.querySelector(".vendor-exam-detail");
     if (!detail) return;
-    const purchasePanel = document.getElementById("examPurchasePanel");
-    if (purchasePanel) purchasePanel.hidden = false;
     let options = document.getElementById("examProductOptions");
     if (!options) {
       options = document.createElement("section");
       options.id = "examProductOptions";
-      const article = document.getElementById("vendorExamArticle");
-      detail.insertBefore(options, article);
+      const support = detail.querySelector(".exam-support-sections");
+      detail.insertBefore(options, support);
     }
     options.hidden = false;
     options.className = "exam-product-options";
     options.innerHTML = `
-      <div class="exam-product-heading">
-        <div class="section-kicker">CHOOSE YOUR OPTION</div>
-        <h2>Study format and access</h2>
-      </div>
       <div class="exam-product-grid">
-        <article class="exam-product-card selected" data-product="pdf" tabindex="0" role="button" aria-label="Select PDF Study Guide">
+        <article class="exam-product-card" id="pdfProductCard" data-product="pdf" tabindex="0" role="button" aria-label="Select PDF Study Guide">
           <div class="exam-product-icon"><i class="fa-solid fa-file-pdf"></i></div>
           <h3>PDF Study Guide</h3>
-          <div class="exam-product-price">$${pdfPrice.toFixed(2)} <small>PDF price</small></div>
-          <ul>
-            <li>Digital study guide</li>
-            <li>${esc(questionCount)} questions</li>
-            <li>Access: ${esc(access)}</li>
-          </ul>
-          <button type="button" class="btn btn-orange" id="buyPdfOption">Buy PDF</button>
+          <div class="exam-product-price">${esc(money(pdfPrice))}<small>Instant Access</small></div>
+          <ul><li>${esc(questionCount)} questions</li><li>Digital study guide</li></ul>
+          <button type="button" class="btn btn-orange" data-card-buy="pdf">Buy Now</button>
         </article>
-        <article class="exam-product-card exam-product-popular" data-product="simulator" tabindex="0" role="button" aria-label="Select Exam Simulator">
-          <span class="exam-product-badge">Exam Simulator</span>
+        <article class="exam-product-card exam-product-popular" id="simulatorProductCard" data-product="engine" tabindex="0" role="button" aria-label="Select Exam Simulator">
           <div class="exam-product-icon"><i class="fa-solid fa-gauge-high"></i></div>
           <h3>Exam Simulator</h3>
-          <div class="exam-product-price">$${examEnginePrice.toFixed(2)} <small>Simulator price</small></div>
-          <ul>
-            <li>Rapid mode</li>
-            <li>Practice mode</li>
-            <li>Exam mode</li>
-            <li>3 months of simulator access</li>
-          </ul>
-          <button type="button" class="btn btn-outline-light" id="tryEngineOption"><i class="fa-solid fa-play me-1"></i> Try Demo</button>
-          <button type="button" class="btn btn-secondary mt-2" disabled>Coming soon</button>
+          <div class="exam-product-price">${esc(money(examEnginePrice))}<small>3 months access</small></div>
+          <ul><li>Rapid, Practice and Exam modes</li></ul>
+          ${demoAvailable
+            ? '<button type="button" class="btn btn-outline-light" data-card-demo><i class="fa-solid fa-play me-1"></i>Try Demo</button>'
+            : '<button type="button" class="btn btn-secondary" disabled>Simulator Coming Soon</button>'}
+          ${engineAvailable
+            ? '<button type="button" class="btn btn-orange" data-card-buy="engine">Buy Now</button>'
+            : '<button type="button" class="btn btn-secondary" disabled>Coming Soon</button>'}
         </article>
-        <article class="exam-product-card" data-product="bundle" tabindex="0" role="button" aria-label="Select PDF and Exam Simulator bundle">
+        <article class="exam-product-card" id="bundleProductCard" data-product="bundle" tabindex="0" role="button" aria-label="Select PDF and Exam Simulator bundle">
           <div class="exam-product-icon"><i class="fa-solid fa-layer-group"></i></div>
           <h3>PDF + Exam Simulator</h3>
-          <div class="exam-product-price">$${examBundlePrice.toFixed(2)} <small>Bundle price</small></div>
-          <p class="exam-product-saving">Save $${Math.max(0, saving).toFixed(2)} compared with buying separately</p>
-          <ul>
-            <li>PDF study guide</li>
-            <li>Rapid, Practice and Exam modes</li>
-            <li>3 months of simulator access</li>
-          </ul>
-          <button type="button" class="btn btn-secondary" disabled>Coming soon</button>
+          <div class="exam-product-price">${esc(money(examBundlePrice))}<small>Bundle · 3 months access</small></div>
+          ${saving > 0 ? `<p class="exam-product-saving">Save ${esc(money(saving))}</p>` : ""}
+          <ul><li>PDF guide + full simulator</li></ul>
+          ${engineAvailable
+            ? '<button type="button" class="btn btn-orange" data-card-buy="bundle">Buy Now</button>'
+            : '<button type="button" class="btn btn-secondary" disabled>Coming Soon</button>'}
         </article>
       </div>
-      <p class="exam-product-note">PDF purchases use the existing cart and checkout. Simulator and bundle purchases are not enabled yet.</p>
     `;
 
-    const purchaseTitle = purchasePanel?.querySelector("h2");
-    const purchasePrice = purchasePanel?.querySelector(".vendor-exam-price");
-    const purchaseAccess = purchasePanel?.querySelector(".vendor-exam-access span");
+    const optionList = document.getElementById("examOptionList");
     const buyButton = document.getElementById("buyExamNow");
     const addButton = document.getElementById("addExamToCart");
-
-    let demoButton = document.getElementById("examDemoButton");
-    if (!demoButton && purchasePanel) {
-      demoButton = document.createElement("button");
-      demoButton.id = "examDemoButton";
-      demoButton.type = "button";
-      demoButton.className = "btn btn-outline-light w-100";
-      demoButton.innerHTML =
-        '<i class="fa-solid fa-play me-2" aria-hidden="true"></i>Exam Simulator';
-      purchasePanel.append(demoButton);
+    if (optionList) {
+      optionList.innerHTML = `
+        <label class="exam-option">
+          <input type="radio" name="examOption" value="pdf" />
+          <span class="exam-option-copy"><strong>PDF Study Guide</strong><small>Instant access</small></span>
+          <strong class="exam-option-price">${esc(money(pdfPrice))}</strong>
+        </label>
+        <label class="exam-option${engineAvailable ? "" : " disabled"}">
+          <input type="radio" name="examOption" value="engine"${engineAvailable ? "" : " disabled"} />
+          <span class="exam-option-copy"><strong>Exam Simulator</strong><small>3 months access</small></span>
+          <strong class="exam-option-price">${esc(money(examEnginePrice))}</strong>
+        </label>
+        <label class="exam-option${engineAvailable ? "" : " disabled"}">
+          <input type="radio" name="examOption" value="bundle"${engineAvailable ? "" : " disabled"} />
+          <span class="exam-option-copy"><strong>PDF + Simulator</strong>${saving > 0 ? `<small>Save ${esc(money(saving))}</small>` : ""}</span>
+          <strong class="exam-option-price">${esc(money(examBundlePrice))}</strong>
+        </label>
+      `;
     }
-    if (demoButton) demoButton.hidden = false;
-    demoButton?.addEventListener("click", openInlineEngine);
+
+    window.__examPrices = { pdf: pdfPrice, engine: examEnginePrice, bundle: examBundlePrice };
+
+    const demoButton = document.getElementById("examDemoButton");
+    if (demoButton) {
+      demoButton.disabled = !demoAvailable;
+      demoButton.textContent = demoAvailable
+        ? "Exam Simulator"
+        : "Simulator Coming Soon";
+      if (demoAvailable) demoButton.addEventListener("click", openInlineEngine);
+    }
 
     function selectProduct(product) {
       selectedProduct = product;
       options.querySelectorAll("[data-product]").forEach((card) => {
         card.classList.toggle("selected", card.dataset.product === product);
       });
-
-      if (product === "simulator") {
-        if (purchaseTitle) purchaseTitle.textContent = "Exam Simulator";
-        if (purchasePrice) purchasePrice.innerHTML = `$${examEnginePrice.toFixed(2)} <small>3 months</small>`;
-        if (purchaseAccess) purchaseAccess.textContent = "3 months of access";
-        if (buyButton) {
-          buyButton.textContent = "Coming soon";
-          buyButton.disabled = true;
-        }
-        if (addButton) {
-          addButton.textContent = "Coming soon";
-          addButton.disabled = true;
-        }
-      } else if (product === "bundle") {
-        if (purchaseTitle) purchaseTitle.textContent = "PDF + Exam Simulator";
-        if (purchasePrice) purchasePrice.innerHTML = `$${examBundlePrice.toFixed(2)} <small>Bundle · 3 months</small>`;
-        if (purchaseAccess) purchaseAccess.textContent = "PDF + 3 months of simulator access";
-        if (buyButton) {
-          buyButton.textContent = "Coming soon";
-          buyButton.disabled = true;
-        }
-        if (addButton) {
-          addButton.textContent = "Coming soon";
-          addButton.disabled = true;
-        }
-      } else {
-        if (purchaseTitle) purchaseTitle.textContent = "Get Exam Study Guide";
-        if (purchasePrice) purchasePrice.innerHTML = priceMarkup(current);
-        if (purchaseAccess) purchaseAccess.textContent = access;
-        if (buyButton) {
-          buyButton.textContent = `Buy Now for $${pdfPrice.toFixed(2)}`;
-          buyButton.disabled = false;
-        }
-        if (addButton) {
-          addButton.innerHTML = '<i class="fa-solid fa-cart-plus me-2"></i>Add to Cart';
-          addButton.disabled = false;
-        }
+      const radio = optionList?.querySelector(`input[value="${product}"]`);
+      if (radio && !radio.disabled) radio.checked = true;
+      const productData = getSelectedProductData();
+      if (buyButton) {
+        buyButton.disabled = !engineAvailable && product !== "pdf";
+        buyButton.textContent = buyButton.disabled
+          ? "Coming Soon"
+          : `Buy Now for ${money(productData.price)}`;
+      }
+      if (addButton) {
+        addButton.disabled = !engineAvailable && product !== "pdf";
+        addButton.innerHTML = addButton.disabled
+          ? "Coming Soon"
+          : '<i class="fa-solid fa-cart-plus me-2"></i>Add to Cart';
       }
     }
 
-    document.getElementById("buyPdfOption")?.addEventListener("click", () => {
-      selectProduct("pdf");
-      addToCart(true);
-    });
-    document.getElementById("tryEngineOption")?.addEventListener("click", () => {
-      selectProduct("simulator");
-      openInlineEngine();
+    optionList?.querySelectorAll('input[name="examOption"]').forEach((radio) => {
+      radio.addEventListener("change", () => selectProduct(radio.value));
     });
     options.querySelectorAll("[data-product]").forEach((card) => {
       card.addEventListener("click", (event) => {
-        if (event.target.closest("#tryEngineOption")) return;
-        if (event.target.closest("#buyPdfOption")) return;
+        if (event.target.closest("[data-card-buy]")) return;
         selectProduct(card.dataset.product);
       });
       card.addEventListener("keydown", (event) => {
@@ -501,8 +480,21 @@ import "./data-loader.js";
         }
       });
     });
+    options.querySelectorAll("[data-card-buy]").forEach((button) => {
+      button.addEventListener("click", (event) => {
+        event.stopPropagation();
+        selectProduct(button.dataset.cardBuy);
+        addToCart(true);
+      });
+    });
+    options.querySelectorAll("[data-card-demo]").forEach((button) => {
+      button.addEventListener("click", (event) => {
+        event.stopPropagation();
+        openInlineEngine();
+      });
+    });
 
-    selectProduct("pdf");
+    selectProduct(engineAvailable ? "bundle" : "pdf");
   }
 
   document.addEventListener("click", (event) => {
@@ -510,6 +502,14 @@ import "./data-loader.js";
   });
   document.getElementById("engineInlineOverlay")?.addEventListener("mousedown", (event) => {
     if (event.target === event.currentTarget) closeInlineEngine();
+  });
+  window.addEventListener("message", (event) => {
+    if (
+      event.origin !== window.location.origin ||
+      event.data?.type !== "examsTurboCloseEngine"
+    ) return;
+    const frame = document.getElementById("engineInlineFrame");
+    if (event.source === frame?.contentWindow) closeInlineEngine();
   });
 
   renderProductOptions().catch((error) => {

@@ -218,6 +218,7 @@ function normalizeExam(row, vendorsById) {
     bundlePrice: row.bundle_price,
     originalPrice,
     accessType: String(row.access_type || "Instant Access"),
+    formats: row.formats || [],
     coverImage: assetUrl(
       row.cover_image,
       "/assets/exam-covers/aace-psp.jpeg",
@@ -287,7 +288,7 @@ function pageHtml(exam, content, options = {}) {
     <meta name="theme-color" content="#071A2F" />
     <title>${escapeHtml(title)}</title>
     <meta name="description" content="${escapeHtml(description)}" />
-    ${keywords}
+${keywords}
     ${isTemplate ? '<meta name="robots" content="noindex" />' : `<link rel="canonical" href="${escapeHtml(canonical)}" />`}
     <meta property="og:type" content="product" />
     <meta property="og:title" content="${escapeHtml(title)}" />
@@ -305,9 +306,9 @@ function pageHtml(exam, content, options = {}) {
     <link href="https://fonts.googleapis.com/css2?family=Anton&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet" />
     <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" rel="stylesheet" />
-    <link rel="stylesheet" href="/css/style.css" />
+    <link rel="stylesheet" href="/css/style.css?v=20261226-0029" />
     <link rel="stylesheet" href="/css/exam-content.css" />
-    <link rel="stylesheet" href="/css/exam-page.css?v=20261225-0644" />
+    <link rel="stylesheet" href="/css/exam-page.css?v=20261226-0029" />
     ${isTemplate ? "" : `<script type="application/ld+json">${jsonForHtml({
       "@context": "https://schema.org",
       "@type": "BreadcrumbList",
@@ -356,34 +357,35 @@ function pageHtml(exam, content, options = {}) {
           <div class="vendor-exam-cover-panel">
             <img id="vendorExamCover" class="vendor-exam-cover" src="${escapeHtml(exam.coverImage)}" alt="${escapeHtml(`${exam.vendor} ${exam.examCode} exam preparation study guide cover`)}" />
             <button class="btn btn-outline-light btn-sm w-100" id="previewExamCover" type="button">Look Inside (Preview)</button>
+            <button class="btn btn-outline-light btn-sm w-100" id="demoQuestionsButton" type="button" hidden>Demo Questions</button>
           </div>
           <div class="vendor-exam-information">
-            <div class="section-kicker">${escapeHtml(exam.vendor)}</div>
+            <div class="section-kicker"><a id="vendorExamVendorLink" href="/vendors/?vendor=${encodeURIComponent(exam.vendorId)}#vendors">${escapeHtml(exam.vendor)}</a></div>
             <h1 id="vendorExamDetailTitle">${escapeHtml(exam.examTitle)}</h1>
-            <div class="vendor-exam-metrics">
-              <div><span>Exam code</span><strong>${escapeHtml(exam.examCode || "Not specified")}</strong></div>
-              <div><span>Question count</span><strong>${escapeHtml(questionCount)}</strong></div>
-              <div><span>Updated</span><strong>${escapeHtml(exam.updatedYear || "2026")}</strong></div>
-            </div>
+            <div class="vendor-exam-metrics" id="vendorExamMetrics"></div>
             <p class="vendor-exam-description">${escapeHtml(exam.detailDescription)}</p>
-            <h2 class="exam-page-subheading">Study Guide Information</h2>
-            <p>This independent digital study resource is designed for exam preparation and readiness review. It does not provide access to the official examination.</p>
-            <h2 class="exam-page-subheading">Preparation Benefits</h2>
-            <ul class="vendor-exam-benefits">${benefits}</ul>
           </div>
           <aside class="vendor-exam-purchase" id="examPurchasePanel">
             <div class="section-kicker">DIGITAL STUDY RESOURCE</div>
-            <h2>Get Exam Study Guide</h2>
-            <div class="vendor-exam-price">${isTemplate ? "" : priceHtml}</div>
-            <p class="vendor-exam-access"><i class="fa-solid fa-bolt"></i><span>${escapeHtml(exam.accessType)}</span></p>
+            <h2>Choose your option</h2>
+            <div class="exam-option-list" id="examOptionList"></div>
             <button class="btn btn-orange w-100" id="buyExamNow" type="button"${isTemplate ? " disabled" : ""}>${isTemplate ? "Loading..." : `Buy Now for ${price}`}</button>
             <button class="btn btn-outline-light w-100" id="addExamToCart" type="button"${isTemplate ? " disabled" : ""}><i class="fa-solid fa-cart-plus me-2"></i>Add to Cart</button>
-            <button class="btn btn-outline-light w-100" id="examDemoButton" type="button"${exam.engineEnabled ? "" : " hidden"}><i class="fa-solid fa-play me-2"></i>Exam Simulator</button>
-            <p class="vendor-exam-disclaimer">Independent educational resource. Payment is processed through the existing cart checkout.</p>
+            <button class="btn btn-outline-light w-100" id="examDemoButton" type="button"><i class="fa-solid fa-play me-2"></i>Exam Simulator</button>
             <div class="vendor-exam-action-status" id="vendorExamActionStatus" role="status" aria-live="polite"></div>
           </aside>
         </div>
         <section id="examProductOptions" class="exam-product-options" aria-label="Study options"${exam.engineEnabled ? "" : " hidden"}></section>
+        <section class="exam-support-sections" aria-label="Study guide information">
+          <section>
+            <h2 class="exam-page-subheading">Study Guide Information</h2>
+            <p>This independent digital study resource is designed for exam preparation and readiness review. It does not provide access to the official examination.</p>
+          </section>
+          <section>
+            <h2 class="exam-page-subheading">Preparation Benefits</h2>
+            <ul class="vendor-exam-benefits">${benefits}</ul>
+          </section>
+        </section>
         <article class="vendor-exam-article" id="vendorExamArticle">${isTemplate ? "" : renderArticle(exam.article)}</article>
       </section>
     </main>
@@ -427,7 +429,7 @@ function pageHtml(exam, content, options = {}) {
     <script src="/js/cart.js"></script>
     <script src="/js/exam-public.js"></script>
     <script src="/js/site.js"></script>
-    <script type="module" src="/js/exam-page.js?v=20261225-0644"></script>
+    <script type="module" src="/js/exam-page.js?v=20261226-0029"></script>
   </body>
 </html>`;
 }
@@ -481,9 +483,9 @@ async function main() {
     auth: { persistSession: false, autoRefreshToken: false },
   });
   const [vendorRows, examRows, contentRows] = await Promise.all([
-    fetchAll(client, "vendors"),
+    fetchAll(client, "vendors", (query) => query.order("name").order("id")),
     fetchAll(client, "exams", (query) =>
-      query.eq("is_published", true).order("name"),
+      query.eq("is_published", true).order("name").order("id"),
     ),
     fetchAll(client, "exam_content", (query) =>
       query.eq("status", "published"),
@@ -567,7 +569,7 @@ async function main() {
       id: exam.vendorId,
       slug: exam.vendorSlug,
     })) {
-      addRedirect(`/vendors/${exam.vendorSlug}/${legacySlug}/`, examPath);
+      addRedirect(`/vendors/${exam.vendorSlug}/${legacySlug}/`, examPath, true);
     }
     for (const legacySlug of examRoutes.legacySlugs(exam, {
       id: exam.vendorId,
@@ -689,6 +691,12 @@ async function main() {
       const oldPath = `/vendors/${exam.vendorSlug}/${oldSlug}`;
       if (canonicalExamPaths.has(`${oldPath}/`)) continue;
       if (oldPath !== canonical && redirects[oldPath] !== canonical) {
+        if (
+          redirects[oldPath] &&
+          canonicalExamPaths.has(`${redirects[oldPath].replace(/\/+$/, "")}/`)
+        ) {
+          continue;
+        }
         mismatches.push(
           `previous exam URL ${oldPath} does not redirect to ${canonical}`,
         );

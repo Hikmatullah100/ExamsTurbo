@@ -7,9 +7,13 @@
   } catch {
     cart = [];
   }
+  const save = () => localStorage.setItem(STORAGE_KEY, JSON.stringify(cart));
+  cart = cart.filter((item) =>
+    item && ["pdf", "engine", "bundle"].includes(item.product || "pdf"),
+  );
+  save();
 
   const money = (value) => "$" + Number(value).toFixed(2);
-  const save = () => localStorage.setItem(STORAGE_KEY, JSON.stringify(cart));
   const count = () => cart.reduce((sum, item) => sum + item.quantity, 0);
   const subtotal = () =>
     cart.reduce((sum, item) => sum + item.price * item.quantity, 0);
@@ -32,8 +36,14 @@
     cart.forEach((item) => {
       const row = document.createElement("div");
       row.className = "cart-line";
+      const productLabel =
+        item.product === "engine"
+          ? "Exam Simulator"
+          : item.product === "bundle"
+            ? "PDF + Exam Simulator"
+            : "PDF Study Guide";
       row.innerHTML = `
-        <div><h4>${escapeHTML(item.name)}</h4><p>${escapeHTML(item.vendor)}${item.code ? ` · ${escapeHTML(item.code)}` : ""}</p>
+        <div><h4>${escapeHTML(item.name)}</h4><p>${escapeHTML(item.vendor)}${item.code ? ` · ${escapeHTML(item.code)}` : ""} · ${escapeHTML(productLabel)}</p>
           <div class="cart-line-controls">
             <button class="qty-btn" data-action="decrease" data-id="${escapeHTML(item.id)}" aria-label="Decrease quantity">−</button>
             <span class="qty-value">${item.quantity}</span>
@@ -59,6 +69,7 @@
   }
   function add(product, vendor) {
     const productType = product.product || "pdf";
+    if (!["pdf", "engine", "bundle"].includes(productType)) return false;
     const existing = cart.find(
       (item) =>
         item.id === product.id &&
@@ -78,6 +89,7 @@
     save();
     render();
     window.showSiteToast?.(`${product.name} added to your cart`);
+    return true;
   }
   function update(id, action) {
     const item = cart.find((entry) => entry.id === id);

@@ -547,6 +547,17 @@
 
   function addDemoJump(target) {
     removeDemoJump();
+    const pageDemoButton = document.getElementById("demoQuestionsButton");
+    if (pageDemoButton) {
+      pageDemoButton.hidden = false;
+      pageDemoButton.addEventListener("click", () => {
+        const smooth = !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+        target.scrollIntoView({ behavior: smooth ? "smooth" : "auto", block: "start" });
+        target.classList.add("exam-jump-highlight");
+        setTimeout(() => target.classList.remove("exam-jump-highlight"), 1600);
+      });
+      return;
+    }
     const panel =
       document.querySelector("#vendorModal .vendor-exam-purchase") ||
       document.getElementById("examPurchasePanel");

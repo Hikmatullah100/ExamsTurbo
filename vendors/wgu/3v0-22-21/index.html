@@ -6,7 +6,7 @@
     <meta name="theme-color" content="#071A2F" />
     <title>3V0-22.21 Exam Preparation | ExamsTurbo</title>
     <meta name="description" content="Independent WGU 3V0-22.21 exam preparation resources and digital study materials on ExamsTurbo." />
-    
+
     <link rel="canonical" href="https://examsturbo.com/vendors/wgu/3v0-22-21/" />
     <meta property="og:type" content="product" />
     <meta property="og:title" content="3V0-22.21 Exam Preparation | ExamsTurbo" />
@@ -24,9 +24,9 @@
     <link href="https://fonts.googleapis.com/css2?family=Anton&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet" />
     <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" rel="stylesheet" />
-    <link rel="stylesheet" href="/css/style.css" />
+    <link rel="stylesheet" href="/css/style.css?v=20261226-0029" />
     <link rel="stylesheet" href="/css/exam-content.css" />
-    <link rel="stylesheet" href="/css/exam-page.css?v=20261225-0644" />
+    <link rel="stylesheet" href="/css/exam-page.css?v=20261226-0029" />
     <script type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Home","item":"https://examsturbo.com/"},{"@type":"ListItem","position":2,"name":"Vendors","item":"https://examsturbo.com/vendors/"},{"@type":"ListItem","position":3,"name":"WGU","item":"https://examsturbo.com/vendors/?vendor=wgu#vendors"},{"@type":"ListItem","position":4,"name":"3V0-22.21"}]}</script>
   </head>
   <body class="exam-page">
@@ -66,32 +66,35 @@
           <div class="vendor-exam-cover-panel">
             <img id="vendorExamCover" class="vendor-exam-cover" src="/assets/exam-covers/aace-psp.jpeg" alt="WGU 3V0-22.21 exam preparation study guide cover" />
             <button class="btn btn-outline-light btn-sm w-100" id="previewExamCover" type="button">Look Inside (Preview)</button>
+            <button class="btn btn-outline-light btn-sm w-100" id="demoQuestionsButton" type="button" hidden>Demo Questions</button>
           </div>
           <div class="vendor-exam-information">
-            <div class="section-kicker">WGU</div>
+            <div class="section-kicker"><a id="vendorExamVendorLink" href="/vendors/?vendor=wgu#vendors">WGU</a></div>
             <h1 id="vendorExamDetailTitle">Advanced Deploy VMware vSphere 7.x</h1>
-            <div class="vendor-exam-metrics">
-              <div><span>Exam code</span><strong>3V0-22.21</strong></div>
-              <div><span>Question count</span><strong>17</strong></div>
-              <div><span>Updated</span><strong>2026</strong></div>
-            </div>
+            <div class="vendor-exam-metrics" id="vendorExamMetrics"></div>
             <p class="vendor-exam-description"></p>
-            <h2 class="exam-page-subheading">Study Guide Information</h2>
-            <p>This independent digital study resource is designed for exam preparation and readiness review. It does not provide access to the official examination.</p>
-            <h2 class="exam-page-subheading">Preparation Benefits</h2>
-            <ul class="vendor-exam-benefits"><li>Structured preparation around WGU certification objectives.</li><li>Original practice questions and explanations for study review.</li><li>Objective-based learning for better concept retention.</li><li>Convenient digital study resources for flexible preparation.</li><li>Independent educational support without official exam affiliation.</li><li>Clear, revision-focused materials for certification readiness.</li></ul>
           </div>
           <aside class="vendor-exam-purchase" id="examPurchasePanel">
             <div class="section-kicker">DIGITAL STUDY RESOURCE</div>
-            <h2>Get Exam Study Guide</h2>
-            <div class="vendor-exam-price">$39.99</div>
-            <p class="vendor-exam-access"><i class="fa-solid fa-bolt"></i><span>Instant Access</span></p>
-            <button class="btn btn-orange w-100" id="buyExamNow" type="button">Buy Now for $39.99</button>
+            <h2>Choose your option</h2>
+            <div class="exam-option-list" id="examOptionList"></div>
+            <button class="btn btn-orange w-100" id="buyExamNow" type="button">Buy Now for $37.55</button>
             <button class="btn btn-outline-light w-100" id="addExamToCart" type="button"><i class="fa-solid fa-cart-plus me-2"></i>Add to Cart</button>
-            <p class="vendor-exam-disclaimer">Independent educational resource. Payment is processed through the existing cart checkout.</p>
+            <button class="btn btn-outline-light w-100" id="examDemoButton" type="button"><i class="fa-solid fa-play me-2"></i>Exam Simulator</button>
             <div class="vendor-exam-action-status" id="vendorExamActionStatus" role="status" aria-live="polite"></div>
           </aside>
         </div>
+        <section id="examProductOptions" class="exam-product-options" aria-label="Study options" hidden></section>
+        <section class="exam-support-sections" aria-label="Study guide information">
+          <section>
+            <h2 class="exam-page-subheading">Study Guide Information</h2>
+            <p>This independent digital study resource is designed for exam preparation and readiness review. It does not provide access to the official examination.</p>
+          </section>
+          <section>
+            <h2 class="exam-page-subheading">Preparation Benefits</h2>
+            <ul class="vendor-exam-benefits"><li>Structured preparation around WGU certification objectives.</li><li>Original practice questions and explanations for study review.</li><li>Objective-based learning for better concept retention.</li><li>Convenient digital study resources for flexible preparation.</li><li>Independent educational support without official exam affiliation.</li><li>Clear, revision-focused materials for certification readiness.</li></ul>
+          </section>
+        </section>
         <article class="vendor-exam-article" id="vendorExamArticle"><h2>Complete Guide to WGU Certification Exams</h2>
     <p>ExamsTurbo offers independent preparation resources for WGU certifications, which are widely recognized in IT and technology fields. The materials help learners review core domains, strengthen their understanding, and assess readiness before taking an official examination.</p>
     <h3>Benefits of WGU Certification</h3>
@@ -136,13 +139,13 @@
       </div>
     </div>
     <script>window.dataReady = new Promise((resolve) => { window.__resolveData = resolve; setTimeout(resolve, 4000); });</script>
-    <script>window.EXAM_PAGE_DATA = {"exam":{"id":"wgu-3v0-22-21","slug":"3v0-22-21","sourceSlug":"wgu-3v0-22-21","vendorId":"wgu","vendorSlug":"wgu","vendor":"WGU","examCode":"3V0-22.21","examTitle":"Advanced Deploy VMware vSphere 7.x","shortDescription":"","detailDescription":"","questionCount":"17","updatedYear":"2026","price":39.99,"originalPrice":null,"accessType":"Instant Access","coverImage":"/assets/exam-covers/aace-psp.jpeg","benefits":["Structured preparation around WGU certification objectives.","Original practice questions and explanations for study review.","Objective-based learning for better concept retention.","Convenient digital study resources for flexible preparation.","Independent educational support without official exam affiliation.","Clear, revision-focused materials for certification readiness."],"article":{"label":"WGU","heading":"Complete Guide to WGU Certification Exams","introduction":"ExamsTurbo offers independent preparation resources for WGU certifications, which are widely recognized in IT and technology fields. The materials help learners review core domains, strengthen their understanding, and assess readiness before taking an official examination.","benefits":["Structured preparation around WGU certification objectives.","Original practice questions and explanations for study review.","Objective-based learning for better concept retention.","Convenient digital study resources for flexible preparation.","Independent educational support without official exam affiliation.","Clear, revision-focused materials for certification readiness."],"preparation":"Preparing for WGU certification requires a strong study plan and reliable preparation materials. Our resources are designed for learning, practice, and exam readiness by covering the core objectives, reinforcing key concepts, and helping learners assess readiness before taking the official examination.","whyChoose":["Original practice questions designed for exam preparation.","Detailed explanations to support structured review and understanding.","Study materials aligned with current certification objectives.","Digital access for flexible learning across devices.","Educational content created for revision and readiness assessment.","Independent resources intended for preparation rather than official exam access."],"final":"Purchase our WGU preparation resources for digital study support and objective-based practice. These materials are intended to help learners assess readiness before taking an official examination and do not provide access to a provider's official exam."}},"content":null};</script>
+    <script>window.EXAM_PAGE_DATA = {"exam":{"id":"wgu-3v0-22-21","slug":"3v0-22-21","sourceSlug":"wgu-3v0-22-21","vendorId":"wgu","vendorSlug":"wgu","vendor":"WGU","examCode":"3V0-22.21","examTitle":"Advanced Deploy VMware vSphere 7.x","shortDescription":"","detailDescription":"","questionCount":"17","updatedYear":"29 November 2026","price":37.55,"engineEnabled":false,"simulatorPrice":47.43,"bundlePrice":59.99,"originalPrice":null,"accessType":"Instant Access","formats":["PDF"],"coverImage":"/assets/exam-covers/aace-psp.jpeg","benefits":["Structured preparation around WGU certification objectives.","Original practice questions and explanations for study review.","Objective-based learning for better concept retention.","Convenient digital study resources for flexible preparation.","Independent educational support without official exam affiliation.","Clear, revision-focused materials for certification readiness."],"article":{"label":"WGU","heading":"Complete Guide to WGU Certification Exams","introduction":"ExamsTurbo offers independent preparation resources for WGU certifications, which are widely recognized in IT and technology fields. The materials help learners review core domains, strengthen their understanding, and assess readiness before taking an official examination.","benefits":["Structured preparation around WGU certification objectives.","Original practice questions and explanations for study review.","Objective-based learning for better concept retention.","Convenient digital study resources for flexible preparation.","Independent educational support without official exam affiliation.","Clear, revision-focused materials for certification readiness."],"preparation":"Preparing for WGU certification requires a strong study plan and reliable preparation materials. Our resources are designed for learning, practice, and exam readiness by covering the core objectives, reinforcing key concepts, and helping learners assess readiness before taking the official examination.","whyChoose":["Original practice questions designed for exam preparation.","Detailed explanations to support structured review and understanding.","Study materials aligned with current certification objectives.","Digital access for flexible learning across devices.","Educational content created for revision and readiness assessment.","Independent resources intended for preparation rather than official exam access."],"final":"Purchase our WGU preparation resources for digital study support and objective-based practice. These materials are intended to help learners assess readiness before taking an official examination and do not provide access to a provider's official exam."}},"content":null};</script>
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
     <script src="/js/exam-routes.js"></script>
     <script src="/js/exam-article.js"></script>
     <script src="/js/cart.js"></script>
     <script src="/js/exam-public.js"></script>
     <script src="/js/site.js"></script>
-    <script type="module" src="/js/exam-page.js?v=20261225-0644"></script>
+    <script type="module" src="/js/exam-page.js?v=20261226-0029"></script>
   </body>
 </html>

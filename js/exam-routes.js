@@ -68,10 +68,15 @@
     const assigned = new Array(exams.length);
     const used = new Set();
     for (const entries of groups.values()) {
-      entries.sort((a, b) => String(a.exam.id).localeCompare(String(b.exam.id)));
-      entries.forEach((entry) => {
-        const duplicate = entries.length > 1;
-        const baseSlug = examSlug(entry.exam, entry.vendor, duplicate);
+      entries.sort((a, b) => {
+        const aOriginal = String(a.exam.id) === String(a.exam.sourceSlug || a.exam.slug || "");
+        const bOriginal = String(b.exam.id) === String(b.exam.sourceSlug || b.exam.slug || "");
+        if (aOriginal !== bOriginal) return aOriginal ? -1 : 1;
+        return String(a.exam.id).localeCompare(String(b.exam.id));
+      });
+      entries.forEach((entry, entryIndex) => {
+        const keepLegacyBase = entries.length === 1 || entryIndex === 0;
+        const baseSlug = examSlug(entry.exam, entry.vendor, !keepLegacyBase);
         let candidate = baseSlug;
         let suffix = 2;
         while (used.has(`${vendorSlug(entry.vendor)}/${candidate}`)) {
