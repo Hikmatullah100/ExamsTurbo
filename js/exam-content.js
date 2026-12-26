@@ -159,13 +159,26 @@ export function initExamContent({ sb, bucket }) {
   }
 
   /* ---------------- vendors and exams ---------------- */
+  async function fetchAll(makeQuery) {
+    const all = [];
+    for (let from = 0; ; from += 1000) {
+      const { data, error } = await makeQuery().range(from, from + 999);
+      if (error) throw error;
+      all.push(...(data || []));
+      if (!data || data.length < 1000) return all;
+    }
+  }
+
   async function loadVendors() {
-    const { data, error } = await sb.from("vendors").select("id,name").order("name");
-    if (error) {
+    let list;
+    try {
+      list = await fetchAll(() =>
+        sb.from("vendors").select("id,name").order("name").order("id"),
+      );
+    } catch (error) {
       console.error("Vendors load failed:", error);
       return feedback(`Could not load vendors: ${error.message}`);
     }
-    const list = data || [];
     $("ecVendor").innerHTML =
       `<option value="">Select a vendor...</option>` +
       list.map((v) => `<option value="${esc(v.id)}">${esc(v.name)} (${esc(v.id)})</option>`).join("");
@@ -181,16 +194,20 @@ export function initExamContent({ sb, bucket }) {
       $("ecExamCount").textContent = "Available exams: 0";
       return;
     }
-    const { data, error } = await sb
-      .from("exams")
-      .select("id,name,exam_code")
-      .eq("vendor_id", vendorId)
-      .order("name");
-    if (error) {
+    let list;
+    try {
+      list = await fetchAll(() =>
+        sb
+          .from("exams")
+          .select("id,name,exam_code")
+          .eq("vendor_id", vendorId)
+          .order("name")
+          .order("id"),
+      );
+    } catch (error) {
       console.error("Exams load failed:", error);
       return feedback(`Could not load exams: ${error.message}`);
     }
-    const list = data || [];
     select.disabled = false;
     select.innerHTML =
       `<option value="">${list.length ? "Select an exam..." : "No exams for this vendor"}</option>` +

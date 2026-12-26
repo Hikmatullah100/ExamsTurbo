@@ -151,7 +151,7 @@
     });
 
     overlay.querySelector(".test-engine-demo").addEventListener("click", () => {
-      const url = `/engine/?exam=${encodeURIComponent(exam.id)}&v=20261225-0644`;
+      const url = `/engine/?exam=${encodeURIComponent(exam.id)}&v=20261226-0029`;
       window.open(url, "_blank", "noopener");
     });
 

@@ -94,6 +94,7 @@
     const count = byId("filteredExamCount");
     const headingCount = byId("visibleExamCount");
     const empty = byId("examEmpty");
+    let visibleExamCount = 60;
 
     function render() {
       const term = search.value.trim().toLowerCase();
@@ -114,7 +115,8 @@
       headingCount.textContent = `${results.length} ${results.length === 1 ? "Exam" : "Exams"}`;
       empty.hidden = results.length > 0;
       grid.hidden = results.length === 0;
-      grid.innerHTML = results
+      const visible = results.slice(0, visibleExamCount);
+      grid.innerHTML = visible
         .map(
           (exam) => `
         <article class="exam-card">
@@ -135,8 +137,21 @@
       `,
         )
         .join("");
+      if (results.length > visible.length) {
+        grid.insertAdjacentHTML(
+          "beforeend",
+          '<button type="button" id="loadMoreExams" class="btn btn-outline-light w-100 mt-3">Load more exams</button>',
+        );
+        byId("loadMoreExams")?.addEventListener("click", () => {
+          visibleExamCount += 60;
+          render();
+        }, { once: true });
+      }
     }
-    search.addEventListener("input", render);
+    search.addEventListener("input", () => {
+      visibleExamCount = 60;
+      render();
+    });
     sort.addEventListener("change", render);
     vendorFilter.addEventListener("change", render);
     render();

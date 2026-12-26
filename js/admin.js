@@ -1,6 +1,7 @@
 // Admin panel: exams, vendors, contact messages aur newsletter manage karta hai.
 // Asal security Supabase ki RLS policies se hoti hai; ye page sirf admin ko dikhne wala UI hai.
 import { supabaseClient as db } from "./supabase.js";
+import { initQuestionsAdmin } from "./admin-questions.js";
 
 const $ = (selector, root = document) => root.querySelector(selector);
 const esc = (value) =>
@@ -13,6 +14,16 @@ const slugify = (value) =>
 const fmtDate = (value) => (value ? new Date(value).toLocaleString() : "");
 
 const state = { vendors: [], exams: [], subscribers: [] };
+
+async function fetchAll(makeQuery) {
+  const all = [];
+  for (let from = 0; ; from += 1000) {
+    const { data, error } = await makeQuery().range(from, from + 999);
+    if (error) throw error;
+    all.push(...(data || []));
+    if (!data || data.length < 1000) return all;
+  }
+}
 
 function toast(message, isError = false) {
   const box = $("#toastBox");
@@ -45,12 +56,19 @@ function wireTabs() {
 
 /* ---------- Vendors ---------- */
 async function loadVendors() {
-  const { data, error } = await db
-    .from("vendors")
-    .select("id,name,official_url,logo_text,description,categories")
-    .order("name");
-  if (error) return toast(error.message, true);
-  state.vendors = data || [];
+  let data;
+  try {
+    data = await fetchAll(() =>
+      db
+        .from("vendors")
+        .select("id,name,official_url,logo_text,description,categories")
+        .order("name")
+        .order("id"),
+    );
+  } catch (error) {
+    return toast(error.message, true);
+  }
+  state.vendors = data;
   $("#vendorList").innerHTML = state.vendors
     .map((v) => `<option value="${esc(v.id)}">${esc(v.name)}</option>`)
     .join("");
@@ -75,9 +93,9 @@ function renderVendors() {
             <button class="btn btn-sm btn-outline-danger" data-del="${esc(v.id)}" type="button">Delete</button>
           </td></tr>`,
       )
-      .join("") || '<tr><td colspan="4" class="text-muted">Koi vendor nahi mila.</td></tr>';
+      .join("") || '<tr><td colspan="4" class="text-muted">No vendor found.</td></tr>';
   $("#vendorNote").textContent =
-    matches.length > shown.length ? `${matches.length} me se pehle ${shown.length} dikh rahe hain. Search se filter karo.` : "";
+    matches.length > shown.length ? `Showing the first ${shown.length} of ${matches.length}. Use search to filter.` : "";
 }
 
 function openVendorForm(vendor) {
@@ -99,7 +117,7 @@ async function saveVendor(event) {
   const name = $("#vName").value.trim();
   const editing = $("#vEditing").value;
   const id = editing || slugify($("#vId").value || name);
-  if (!name || !id) return toast("Vendor ka naam zaroori hai.", true);
+  if (!name || !id) return toast("Vendor name is required.", true);
   const payload = {
     name,
     official_url: $("#vUrl").value.trim() || null,
@@ -111,19 +129,19 @@ async function saveVendor(event) {
     ? await db.from("vendors").update(payload).eq("id", editing)
     : await db.from("vendors").insert({ id, ...payload });
   if (error) {
-    return toast(error.code === "23505" ? "Is ID ka vendor pehle se maujood hai." : error.message, true);
+    return toast(error.code === "23505" ? "A vendor with this ID already exists." : error.message, true);
   }
-  toast("Vendor save ho gaya.");
+  toast("Vendor saved.");
   $("#vendorForm").hidden = true;
   await loadVendors();
 }
 
 async function deleteVendor(id) {
   const vendor = state.vendors.find((v) => v.id === id);
-  if (!confirm(`"${vendor?.name || id}" delete karna hai? Is ke saare exams aur certifications bhi delete ho jayenge.`)) return;
+  if (!confirm(`Delete "${vendor?.name || id}"? All related exams and certifications will also be deleted.`)) return;
   const { error } = await db.from("vendors").delete().eq("id", id);
   if (error) return toast(error.message, true);
-  toast("Vendor delete ho gaya.");
+  toast("Vendor deleted.");
   await Promise.all([loadVendors(), loadExams()]);
 }
 
@@ -140,15 +158,22 @@ function resolveVendor(input) {
 }
 
 async function loadExams() {
-  const { data, error } = await db.from("exams").select("*").order("name");
-  if (error) return toast(error.message, true);
-  state.exams = data || [];
+  let data;
+  try {
+    data = await fetchAll(() =>
+      db.from("exams").select("*").order("name").order("id"),
+    );
+  } catch (error) {
+    return toast(error.message, true);
+  }
+  state.exams = data;
   renderExams();
 }
 
 function renderExams() {
+  const shown = state.exams.slice(0, 100);
   $("#examRows").innerHTML =
-    state.exams
+    shown
       .map(
         (e) => `<tr>
           <td>${esc(e.code)}</td><td>${esc(e.name)}</td><td>${esc(vendorName(e.vendor_id))}</td>
@@ -158,7 +183,15 @@ function renderExams() {
             <button class="btn btn-sm btn-outline-danger" data-del="${esc(e.id)}" type="button">Delete</button>
           </td></tr>`,
       )
-      .join("") || '<tr><td colspan="6" class="text-muted">Abhi koi exam nahi hai. "+ Add exam" dabao.</td></tr>';
+      .join("") || '<tr><td colspan="6" class="text-muted">No exams yet. Click "+ Add exam".</td></tr>';
+  if (state.exams.length > shown.length) {
+    const note = document.createElement("div");
+    note.className = "text-secondary small mt-2";
+    note.textContent = `Showing the first ${shown.length} of ${state.exams.length} exams.`;
+    const table = $("#examRows").closest("table");
+    table.nextElementSibling?.remove();
+    table.insertAdjacentElement("afterend", note);
+  }
 }
 
 function openExamForm(exam) {
@@ -183,12 +216,12 @@ function openExamForm(exam) {
 async function saveExam(event) {
   event.preventDefault();
   const vendor = resolveVendor($("#exVendor").value);
-  if (!vendor) return toast("Vendor nahi mila. List se chuno.", true);
+  if (!vendor) return toast("Vendor not found. Select it from the list.", true);
   const price = Number($("#exPrice").value);
-  if (!Number.isFinite(price) || price < 0) return toast("Sahi price likho.", true);
+  if (!Number.isFinite(price) || price < 0) return toast("Enter a valid price.", true);
   const name = $("#exName").value.trim();
   const code = $("#exCode").value.trim();
-  if (!name) return toast("Exam title zaroori hai.", true);
+  if (!name) return toast("Exam title is required.", true);
 
   const payload = {
     vendor_id: vendor.id,
@@ -209,20 +242,20 @@ async function saveExam(event) {
     ? await db.from("exams").update(payload).eq("id", editing)
     : await db.from("exams").insert({ id: slugify(`${vendor.id}-${code || name}`), ...payload });
   if (error) {
-    if (error.code === "23514") return toast("Demo link https:// se shuru hona chahiye.", true);
-    return toast(error.code === "23505" ? "Is vendor ke liye ye exam code pehle se maujood hai." : error.message, true);
+    if (error.code === "23514") return toast("The demo link must start with https://.", true);
+    return toast(error.code === "23505" ? "This exam code already exists for this vendor." : error.message, true);
   }
-  toast("Exam save ho gaya. Website refresh karke dekho.");
+  toast("Exam saved. Refresh the website to view it.");
   $("#examForm").hidden = true;
   await loadExams();
 }
 
 async function deleteExam(id) {
   const exam = state.exams.find((e) => e.id === id);
-  if (!confirm(`"${exam?.name || id}" delete karna hai?`)) return;
+  if (!confirm(`Delete "${exam?.name || id}"?`)) return;
   const { error } = await db.from("exams").delete().eq("id", id);
   if (error) return toast(error.message, true);
-  toast("Exam delete ho gaya.");
+  toast("Exam deleted.");
   await loadExams();
 }
 
@@ -248,7 +281,7 @@ async function loadMessages() {
           <p class="mb-0 mt-2" style="white-space:pre-wrap">${esc(m.message)}</p>
         </div></div>`,
       )
-      .join("") || '<p class="text-muted">Abhi koi message nahi aaya.</p>';
+      .join("") || '<p class="text-muted">No messages yet.</p>';
 }
 
 /* ---------- Subscribers ---------- */
@@ -267,7 +300,7 @@ async function loadSubscribers() {
         (s) => `<tr><td>${esc(s.email)}</td><td>${esc(fmtDate(s.created_at))}</td>
           <td><button class="btn btn-sm btn-outline-danger" data-del="${esc(s.email)}" type="button">Delete</button></td></tr>`,
       )
-      .join("") || '<tr><td colspan="3" class="text-muted">Abhi koi subscriber nahi.</td></tr>';
+      .join("") || '<tr><td colspan="3" class="text-muted">No subscribers yet.</td></tr>';
 }
 
 /* ---------- Wiring ---------- */
@@ -295,7 +328,7 @@ function wireActions() {
 
   $("#messageList").addEventListener("click", async (event) => {
     const del = event.target.closest("[data-del]");
-    if (!del || !confirm("Ye message delete karna hai?")) return;
+    if (!del || !confirm("Delete this message?")) return;
     const { error } = await db.from("contact_messages").delete().eq("id", del.dataset.del);
     if (error) return toast(error.message, true);
     loadMessages();
@@ -303,7 +336,7 @@ function wireActions() {
 
   $("#subRows").addEventListener("click", async (event) => {
     const del = event.target.closest("[data-del]");
-    if (!del || !confirm(`${del.dataset.del} ko delete karna hai?`)) return;
+    if (!del || !confirm(`Delete ${del.dataset.del}?`)) return;
     const { error } = await db.from("newsletter_subscribers").delete().eq("email", del.dataset.del);
     if (error) return toast(error.message, true);
     loadSubscribers();
@@ -311,9 +344,9 @@ function wireActions() {
   $("#copyEmails").addEventListener("click", async () => {
     try {
       await navigator.clipboard.writeText(state.subscribers.map((s) => s.email).join(", "));
-      toast("Saari emails copy ho gayin.");
+      toast("All emails copied.");
     } catch {
-      toast("Copy nahi ho saka.", true);
+      toast("Could not copy.", true);
     }
   });
 
@@ -324,13 +357,34 @@ function wireActions() {
   });
 }
 
+function addQuestionsTab() {
+  const tabs = $("#tabs");
+  const button = document.createElement("button");
+  button.type = "button";
+  button.className = "nav-link";
+  button.dataset.tab = "questions";
+  button.textContent = "Questions";
+  if (tabs.matches("ul, ol")) {
+    const item = document.createElement("li");
+    item.className = "nav-item";
+    item.append(button);
+    tabs.append(item);
+  } else tabs.append(button);
+
+  const panel = document.createElement("div");
+  panel.dataset.panel = "questions";
+  panel.hidden = true;
+  [...document.querySelectorAll("[data-panel]")].at(-1).after(panel);
+  initQuestionsAdmin(panel);
+}
+
 async function init() {
   try {
     const {
       data: { session },
     } = await db.auth.getSession();
     if (!session) {
-      showGate('Pehle apne admin account se <a href="../login/">login</a> karo, phir ye page dobara kholo.');
+      showGate('Please <a href="../login/">log in</a> with your admin account, then reopen this page.');
       return;
     }
     const { data: profile, error } = await db
@@ -340,7 +394,7 @@ async function init() {
       .maybeSingle();
     if (error) throw error;
     if (!profile || profile.role !== "admin") {
-      showGate("Access denied. Ye page sirf admin ke liye hai.");
+      showGate("Access denied. This page is for admins only.");
       return;
     }
     $("#gate").hidden = true;
@@ -348,11 +402,12 @@ async function init() {
     $("#adminEmail").textContent = session.user.email || "";
     wireTabs();
     wireActions();
+    addQuestionsTab();
     await loadVendors();
     await loadExams();
   } catch (error) {
     console.error(error);
-    showGate(`Admin page load nahi hua: ${esc(error.message || error)}`);
+    showGate(`Admin page could not load: ${esc(error.message || error)}`);
   }
 }
 

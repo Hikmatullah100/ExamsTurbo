@@ -50,9 +50,18 @@ function readCartIds() {
     const seen = new Set();
 
     for (const item of stored) {
-      if (item && typeof item.id === "string" && item.id.trim() && !seen.has(item.id)) {
-        seen.add(item.id);
-        ids.push(item.id);
+      if (
+        item &&
+        typeof item.id === "string" &&
+        item.id.trim() &&
+        ["pdf", "engine", "bundle"].includes(item.product || "pdf")
+      ) {
+        const product = item.product || "pdf";
+        const key = `${item.id}:${product}`;
+        if (!seen.has(key)) {
+          seen.add(key);
+          ids.push({ id: item.id, product });
+        }
       }
     }
 
@@ -157,7 +166,7 @@ async function applyCoupon() {
 
   try {
     const preview = await callFunction("paypal-create-order", {
-      items: cartIds.map((id) => ({ id })),
+      items: cartIds,
       coupon: enteredCode,
       preview: true,
     });
@@ -226,7 +235,7 @@ async function renderFundingButton(paypal, fundingSource, containerId) {
 
       try {
         const result = await callFunction("paypal-create-order", {
-          items: cartIds.map((id) => ({ id })),
+          items: cartIds,
           coupon: couponCode,
         });
 
@@ -366,7 +375,7 @@ async function initializeCheckout() {
 
   try {
     const preview = await callFunction("paypal-create-order", {
-      items: cartIds.map((id) => ({ id })),
+      items: cartIds,
       preview: true,
     });
 

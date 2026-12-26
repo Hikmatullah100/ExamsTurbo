@@ -25,6 +25,7 @@
   let activeExam = null;
   let currentSearchSuggestions = [];
   let activeSearchSuggestionIndex = -1;
+  let visibleVendorCount = 48;
   const examLibrary = Array.isArray(window.EXAMS) ? window.EXAMS : [];
   const vendorsById = new Map(vendors.map((vendor) => [vendor.id, vendor]));
   const defaultExamCover = "/assets/exam-covers/aace-psp.jpeg";
@@ -167,6 +168,7 @@
   }
   function renderVendors() {
     const list = getFiltered();
+    const visible = list.slice(0, visibleVendorCount);
     resultCount.textContent = list.length;
     status.textContent = search.value.trim()
       ? `Search results for “${search.value.trim()}”`
@@ -175,7 +177,7 @@
         : activeLetter === "All"
           ? "Showing all vendors"
           : `Showing vendors starting with ${activeLetter}`;
-    grid.innerHTML = list
+    grid.innerHTML = visible
       .map((vendor) => {
         const logo = vendor.logoUrl
           ? `<img src="${escapeHTML(vendor.logoUrl)}" alt="${escapeHTML(vendor.name)} logo" loading="lazy" decoding="async" onerror="this.hidden=true;this.nextElementSibling.hidden=false"><span class="vendor-logo-fallback" hidden>${escapeHTML(vendor.logoText || vendor.name)}</span>`
@@ -207,6 +209,18 @@
       </a>`;
       })
       .join("");
+    if (list.length > visible.length) {
+      grid.insertAdjacentHTML(
+        "beforeend",
+        '<button type="button" id="loadMoreVendors" class="btn btn-outline-light w-100 mt-3">Load more vendors</button>',
+      );
+      document
+        .getElementById("loadMoreVendors")
+        ?.addEventListener("click", () => {
+          visibleVendorCount += 48;
+          renderVendors();
+        }, { once: true });
+    }
     empty.classList.toggle("d-none", list.length !== 0);
     grid.classList.toggle("d-none", list.length === 0);
   }
@@ -394,6 +408,7 @@
     renderAll();
   });
   search.addEventListener("input", () => {
+    visibleVendorCount = 48;
     renderVendors();
     renderSearchSuggestions();
   });

@@ -21,6 +21,16 @@ const MAX_IMAGE_BYTES = 2 * 1024 * 1024;
 const TOPICS = ["Study Tips", "Cloud", "Cybersecurity", "Career Advice"];
 const KINDS = ["info", "sale", "warning"];
 
+async function fetchAll(makeQuery) {
+  const all = [];
+  for (let from = 0; ; from += 1000) {
+    const { data, error } = await makeQuery().range(from, from + 999);
+    if (error) throw error;
+    all.push(...(data || []));
+    if (!data || data.length < 1000) return all;
+  }
+}
+
 function slugify(text) {
   return String(text)
     .toLowerCase()
@@ -294,9 +304,10 @@ async function resolveOptions(f) {
   if (f.optionsFrom) {
     const { table, value, label } = f.optionsFrom;
     if (!optionCache[table]) {
-      const { data, error } = await sb.from(table).select(`${value},${label}`).order(label);
-      if (error) throw error;
-      optionCache[table] = (data || []).map((r) => ({
+      const data = await fetchAll(() =>
+        sb.from(table).select(`${value},${label}`).order(label).order(value),
+      );
+      optionCache[table] = data.map((r) => ({
         value: r[value],
         label: `${r[label]} (${r[value]})`,
       }));
@@ -482,12 +493,17 @@ function formatAccessDate(value) {
 async function loadEngineAccessExams() {
   const select = $("engineAccessExam");
   select.replaceChildren(new Option("Select an exam", ""));
-  const { data, error } = await sb
-    .from("exams")
-    .select("id,name,exam_code")
-    .eq("is_published", true)
-    .order("name");
-  if (error) {
+  let data;
+  try {
+    data = await fetchAll(() =>
+      sb
+        .from("exams")
+        .select("id,name,exam_code")
+        .eq("is_published", true)
+        .order("name")
+        .order("id"),
+    );
+  } catch (error) {
     $("engineAccessMessage").textContent = `Exams could not be loaded: ${error.message}`;
     return;
   }
@@ -578,11 +594,16 @@ async function loadRows() {
   $("tableBody").innerHTML = "";
   $("tableEmpty").hidden = true;
   const [orderBy, ascending] = section.order;
-  const { data, error } = await sb
-    .from(section.table)
-    .select("*")
-    .order(orderBy, { ascending });
-  if (error) {
+  let data;
+  try {
+    data = await fetchAll(() =>
+      sb
+        .from(section.table)
+        .select("*")
+        .order(orderBy, { ascending })
+        .order("id", { ascending: true }),
+    );
+  } catch (error) {
     console.error("Load failed:", error);
     notice(`Data could not be loaded: ${error.message}`);
     return;
@@ -605,7 +626,8 @@ function cellText(key, value) {
 function renderTable() {
   $("tableHead").innerHTML = `<tr>${section.cols.map(([, label]) => `<th>${esc(label)}</th>`).join("")}<th class="text-end">Actions</th></tr>`;
   $("tableEmpty").hidden = rows.length > 0;
-  $("tableBody").innerHTML = rows
+  const visibleRows = rows.slice(0, 100);
+  $("tableBody").innerHTML = visibleRows
     .map((row) => {
       const quick = (section.quick || [])
         .map((q, i) => (q.when(row) ? `<button type="button" class="btn btn-sm btn-outline-light" data-quick="${i}">${esc(q.label)}</button>` : ""))
@@ -620,6 +642,9 @@ function renderTable() {
       </tr>`;
     })
     .join("");
+  if (rows.length > visibleRows.length) {
+    notice(`Showing the first ${visibleRows.length} of ${rows.length} rows. Use the section filters or search to narrow the list.`);
+  }
 }
 
 $("tableBody").addEventListener("click", async (event) => {
