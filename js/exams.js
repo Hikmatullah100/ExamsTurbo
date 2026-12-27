@@ -256,8 +256,7 @@
 
   initializeNavigation();
 
-  // Pehle data-loader.js ka intezar (Supabase se exams), phir pages setup.
-  // Agar dataReady na ho ya fail ho jaye to static data par chalta hai.
+  // Wait for the current vendor list before initializing routes and fallback content.
   Promise.resolve(window.dataReady)
     .catch(() => {})
     .then(() => {

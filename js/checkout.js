@@ -22,6 +22,7 @@ const successEl = document.getElementById("checkoutSuccess");
 
 let cartIds = [];
 let cartPackage = null;
+let cartStorage = [];
 let couponCode = "";
 let requestInFlight = false;
 let buttonsRendered = false;
@@ -33,8 +34,21 @@ function setStatus(message) {
   statusEl.textContent = message || "";
 }
 
-function setError(message) {
-  errorEl.textContent = message || "";
+function setError(message, retry) {
+  errorEl.replaceChildren();
+  if (message) {
+    const text = document.createElement("span");
+    text.textContent = message;
+    errorEl.appendChild(text);
+    if (retry) {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = "btn btn-outline-light btn-sm";
+      button.textContent = "Retry";
+      button.addEventListener("click", retry);
+      errorEl.appendChild(button);
+    }
+  }
   errorEl.hidden = !message;
 }
 
@@ -46,9 +60,9 @@ function readCartPayload() {
   try {
     const stored = JSON.parse(localStorage.getItem(STORAGE_KEY) || "[]");
     if (!Array.isArray(stored)) return { ids: [], package: null };
+    cartStorage = stored;
 
-    const ids = [];
-    const seen = new Set();
+    const idsByKey = new Map();
     let packageData = null;
 
     for (const item of stored) {
@@ -76,17 +90,51 @@ function readCartPayload() {
       ) {
         const product = item.product || "pdf";
         const key = `${item.id}:${product}`;
-        if (!seen.has(key)) {
-          seen.add(key);
-          ids.push({ id: item.id, product });
-        }
+        const quantity = Number(item.quantity);
+        const existing = idsByKey.get(key);
+        if (existing) existing.quantity += Number.isSafeInteger(quantity) && quantity > 0 ? quantity : 1;
+        else idsByKey.set(key, {
+          id: item.id,
+          product,
+          quantity: Number.isSafeInteger(quantity) && quantity > 0 ? quantity : 1,
+        });
       }
     }
 
-    return { ids, package: packageData };
+    return { ids: [...idsByKey.values()], package: packageData };
   } catch {
+    cartStorage = [];
     return { ids: [], package: null };
   }
+}
+
+function hasCartItems() {
+  return cartIds.length > 0 || !!cartPackage?.items?.length;
+}
+
+function productLabel(product) {
+  return product === "engine"
+    ? "Exam Simulator"
+    : product === "bundle"
+      ? "PDF + Exam Simulator"
+      : "PDF Study Guide";
+}
+
+function savedCartItem(item) {
+  if (item.source === "package") {
+    const packageEntry = cartStorage.find(
+      (entry) => entry?.product === "package" && Array.isArray(entry.items),
+    );
+    return packageEntry?.items.find(
+      (entry) => entry.id === item.id && entry.product === item.product,
+    );
+  }
+  return cartStorage.find(
+    (entry) =>
+      entry?.product !== "package" &&
+      entry?.id === item.id &&
+      (entry.product || "pdf") === item.product,
+  );
 }
 
 // Order summary hamesha server ke jawab se banti hai, browser ki price se nahi.
@@ -102,12 +150,18 @@ function renderPreview(preview) {
     name.textContent = item.name;
 
     const meta = document.createElement("p");
-    meta.textContent = item.code ? item.code : "";
+    meta.textContent = [
+      item.code,
+      productLabel(item.product),
+      Number(item.quantity) > 1 ? `Quantity ${item.quantity}` : "",
+    ].filter(Boolean).join(" · ");
 
     details.append(name, meta);
 
     const price = document.createElement("strong");
-    price.textContent = centsToMoney(item.unitPriceCents);
+    price.textContent = centsToMoney(
+      Number(item.unitPriceCents) * (Number(item.quantity) || 1),
+    );
 
     row.append(details, price);
     itemsEl.appendChild(row);
@@ -126,11 +180,39 @@ function renderPreview(preview) {
     preview.package.items.forEach((item) => {
       const row = document.createElement("div");
       row.className = "checkout-package-item";
-      row.textContent =
-        `${item.code ? `${item.code} · ` : ""}${item.name} · ${item.product === "engine" ? "Exam Simulator" : item.product === "bundle" ? "PDF + Exam Simulator" : "PDF Study Guide"}`;
+      const label = document.createElement("span");
+      label.textContent = `${item.code ? `${item.code} · ` : ""}${item.name} · ${productLabel(item.product)}`;
+      const price = document.createElement("strong");
+      price.textContent = centsToMoney(
+        Number(item.unitPriceCents) * (Number(item.quantity) || 1),
+      );
+      row.append(label, price);
       group.append(row);
     });
     itemsEl.append(group);
+  }
+
+  for (const item of preview.unavailableItems || []) {
+    const saved = savedCartItem(item);
+    const row = document.createElement("div");
+    row.className = "checkout-item";
+    const details = document.createElement("div");
+    const name = document.createElement("h3");
+    name.textContent = saved?.name || "Unavailable exam";
+    const meta = document.createElement("p");
+    meta.textContent = `${saved?.code ? `${saved.code} · ` : ""}${productLabel(item.product)} · No longer available`;
+    const remove = document.createElement("button");
+    remove.type = "button";
+    remove.className = "remove-item";
+    remove.textContent = "Remove";
+    remove.dataset.unavailableId = item.id;
+    remove.dataset.unavailableProduct = item.product;
+    remove.dataset.unavailableSource = item.source;
+    details.append(name, meta, remove);
+    const price = document.createElement("strong");
+    price.textContent = "—";
+    row.append(details, price);
+    itemsEl.appendChild(row);
   }
 
   subtotalEl.textContent = centsToMoney(preview.subtotalCents);
@@ -150,11 +232,20 @@ function renderPreview(preview) {
     couponInput.disabled = false;
     applyCouponButton.disabled = false;
   }
+
+  const paymentButtons = document.querySelector(".checkout-payment-buttons");
+  if (paymentButtons) {
+    paymentButtons.hidden = !!preview.unavailableItems?.length;
+  }
+  if (preview.unavailableItems?.length) {
+    loadingEl.hidden = false;
+    loadingEl.textContent = "Remove unavailable items to continue.";
+  }
 }
 
 function setRequestInFlight(inFlight) {
   requestInFlight = inFlight;
-  applyCouponButton.disabled = inFlight;
+  applyCouponButton.disabled = inFlight || !!basePreviewData?.packageApplied;
 
   document.querySelectorAll(".paypal-funding-container").forEach((container) => {
     container.setAttribute("aria-busy", String(inFlight));
@@ -196,7 +287,7 @@ async function applyCoupon() {
   setError("");
   couponMessage.textContent = "";
 
-  if (!cartIds.length) {
+  if (!hasCartItems()) {
     couponMessage.textContent = "Your cart is empty.";
     return;
   }
@@ -232,7 +323,7 @@ async function applyCoupon() {
 
     renderPreview(preview);
   } catch (error) {
-    setError(error.message || "Coupon could not be applied.");
+    setError("Coupon could not be applied. Please retry.", () => applyCoupon());
   } finally {
     setRequestInFlight(false);
   }
@@ -271,7 +362,7 @@ async function renderFundingButton(paypal, fundingSource, containerId) {
       label: "pay",
     },
     onClick: (_data, actions) => {
-      if (!cartIds.length) return actions.reject();
+      if (!hasCartItems()) return actions.reject();
       if (requestInFlight) return actions.reject();
       buyerApproved = false;
       createOrderError = "";
@@ -367,7 +458,11 @@ async function renderFundingButton(paypal, fundingSource, containerId) {
 }
 
 async function initializePayPal() {
-  if (buttonsRendered || !cartIds.length) return;
+  if (buttonsRendered || !hasCartItems()) return;
+  if (basePreviewData?.unavailableItems?.length) {
+    loadingEl.textContent = "Remove unavailable items to continue.";
+    return;
+  }
 
   let paypal;
   try {
@@ -397,6 +492,103 @@ async function initializePayPal() {
   buttonsRendered = true;
 }
 
+async function loadOrderPreview() {
+  if (!hasCartItems()) {
+    setStatus("Your cart is empty.");
+    itemsEl.replaceChildren();
+    subtotalEl.textContent = "$0.00";
+    discountRow.hidden = true;
+    discountEl.textContent = "$0.00";
+    totalEl.textContent = "$0.00";
+    loadingEl.textContent = "Your cart is empty.";
+    applyCouponButton.disabled = true;
+    document.querySelector(".checkout-payment-buttons").hidden = true;
+    return;
+  }
+
+  setError("");
+  loadingEl.hidden = false;
+  loadingEl.textContent = "Refreshing order details...";
+  setRequestInFlight(true);
+
+  try {
+    const preview = await callFunction("paypal-create-order", {
+      items: cartIds,
+      package: cartPackage,
+      preview: true,
+    });
+
+    basePreviewData = preview;
+    renderPreview(preview);
+  } catch (error) {
+    setError("Order details could not be loaded. Please retry.", () => loadOrderPreview());
+    loadingEl.textContent = "Payment options are unavailable until the order summary loads.";
+    return;
+  } finally {
+    setRequestInFlight(false);
+  }
+
+  await initializePayPal();
+}
+
+async function removeUnavailableItem(item) {
+  try {
+    const stored = JSON.parse(localStorage.getItem(STORAGE_KEY) || "[]");
+    if (!Array.isArray(stored)) throw new Error("The saved cart is invalid.");
+
+    let updated = stored;
+    if (item.source === "package") {
+      updated = stored
+        .map((entry) => {
+          if (entry?.product !== "package" || !Array.isArray(entry.items)) return entry;
+          return {
+            ...entry,
+            items: entry.items.filter(
+              (packageItem) =>
+                packageItem.id !== item.id || packageItem.product !== item.product,
+            ),
+          };
+        })
+        .filter((entry) => entry?.product !== "package" || entry.items?.length);
+    } else {
+      updated = stored.filter(
+        (entry) =>
+          entry?.product === "package" ||
+          entry?.id !== item.id ||
+          (entry.product || "pdf") !== item.product,
+      );
+    }
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(updated));
+    cartStorage = updated;
+  } catch (error) {
+    console.error("Could not remove unavailable cart item:", error);
+    setError("The item could not be removed. Please try again.");
+    return;
+  }
+
+  const payload = readCartPayload();
+  cartIds = payload.ids;
+  cartPackage = payload.package;
+  couponCode = "";
+  couponInput.value = "";
+  couponMessage.textContent = "";
+  basePreviewData = null;
+  const paymentButtons = document.querySelector(".checkout-payment-buttons");
+  if (paymentButtons) paymentButtons.hidden = false;
+  setStatus("");
+  await loadOrderPreview();
+}
+
+itemsEl.addEventListener("click", (event) => {
+  const button = event.target.closest("[data-unavailable-id]");
+  if (!button) return;
+  removeUnavailableItem({
+    id: button.dataset.unavailableId,
+    product: button.dataset.unavailableProduct,
+    source: button.dataset.unavailableSource,
+  });
+});
+
 async function initializeCheckout() {
   const { data } = await supabaseClient.auth.getSession();
 
@@ -418,47 +610,7 @@ async function initializeCheckout() {
     if (basePreviewData) renderPreview(basePreviewData);
   });
 
-  if (!cartIds.length) {
-    setStatus("Your cart is empty.");
-    loadingEl.textContent = "Your cart is empty.";
-    applyCouponButton.disabled = true;
-    return;
-  }
-
-  setRequestInFlight(true);
-
-  try {
-    const preview = await callFunction("paypal-create-order", {
-      items: cartIds,
-      package: cartPackage,
-      preview: true,
-    });
-
-    basePreviewData = preview;
-    renderPreview(preview);
-  } catch (error) {
-    errorEl.replaceChildren();
-    errorEl.hidden = false;
-
-    const message = document.createElement("span");
-    message.textContent = error.message || "Could not load the order.";
-    errorEl.appendChild(message);
-
-    if (error.message === "One or more exams are unavailable.") {
-      const link = document.createElement("a");
-      link.href = "vendors.html";
-      link.textContent = " Return to vendors";
-      errorEl.appendChild(link);
-    }
-
-    loadingEl.textContent = "Payment options are unavailable.";
-    applyCouponButton.disabled = true;
-    return;
-  } finally {
-    setRequestInFlight(false);
-  }
-
-  await initializePayPal();
+  await loadOrderPreview();
 }
 
 document.getElementById("currentYear").textContent = String(new Date().getFullYear());

@@ -1,5 +1,4 @@
-// Supabase se vendors + certifications + exams + exam_content load karta hai.
-// Agar Supabase fail ho jaye to purana static data (vendors.js / exams.js) fallback ke taur par chalta rehta hai.
+// Load the current vendor directory from Supabase; static vendor data is only an initial placeholder.
 import { supabaseClient } from "./supabase.js";
 
 // exam-public.js reviews ke liye isi client ko use karta hai
@@ -53,7 +52,7 @@ function toVendor(row) {
 }
 
 async function loadVendors() {
-  const cacheKey = "examsTurboVendors:v1";
+  const cacheKey = "examsTurboVendors:v2";
   const cacheMaxAge = 5 * 60 * 1000;
   try {
     const cached = JSON.parse(sessionStorage.getItem(cacheKey) || "null");
@@ -76,7 +75,6 @@ async function loadVendors() {
       .order("name")
       .order("id"),
   );
-  if (!data.length) throw new Error("vendors table is empty");
   try {
     sessionStorage.setItem(
       cacheKey,
@@ -89,7 +87,7 @@ async function loadVendors() {
 try {
   await loadVendors();
 } catch (error) {
-  console.warn("Supabase vendors load failed, using static vendors.js:", error);
+  console.warn("Supabase vendors load failed; showing available placeholder data:", error);
 } finally {
   window.__resolveData?.();
 }

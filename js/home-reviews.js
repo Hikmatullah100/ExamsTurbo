@@ -6,6 +6,7 @@
 
   var MIN_REVIEWS = 3;
   var SPEED = 45; // px per second
+  var examLabels = new Map();
 
   if (!document.getElementById("home-rv-css")) {
     var st = document.createElement("style");
@@ -45,9 +46,7 @@
     return p.length > 1 ? p[0] + " " + p[p.length - 1][0].toUpperCase() + "." : p[0];
   }
   function examLabel(id) {
-    var ex = (window.EXAMS || []).find(function (e) { return e.id === id; });
-    if (!ex) return "";
-    return [ex.vendor, ex.examCode || ex.examTitle].filter(Boolean).join(" ");
+    return examLabels.get(id) || "";
   }
   function card(r) {
     var n = Math.max(0, Math.min(5, Number(r.rating) || 0));
@@ -94,6 +93,26 @@
         .order("created_at", { ascending: false })
         .limit(30);
       if (res.error || !res.data || res.data.length < MIN_REVIEWS) return;
+      var examIds = Array.from(new Set(res.data.map(function (review) { return review.exam_id; }).filter(Boolean)));
+      if (examIds.length) {
+        var exams = await sb
+          .from("exams")
+          .select("id,name,exam_code,vendor_id")
+          .in("id", examIds);
+        if (exams.error) throw exams.error;
+        var vendorIds = Array.from(new Set((exams.data || []).map(function (exam) { return exam.vendor_id; }).filter(Boolean)));
+        var vendors = vendorIds.length
+          ? await sb.from("vendors").select("id,name").in("id", vendorIds)
+          : { data: [], error: null };
+        if (vendors.error) throw vendors.error;
+        var vendorNames = new Map((vendors.data || []).map(function (vendor) { return [vendor.id, vendor.name]; }));
+        (exams.data || []).forEach(function (exam) {
+          examLabels.set(
+            exam.id,
+            [vendorNames.get(exam.vendor_id), exam.exam_code || exam.name].filter(Boolean).join(" "),
+          );
+        });
+      }
       render(res.data, res.count || res.data.length);
     } catch (e) {
       console.warn("Home reviews failed:", e);

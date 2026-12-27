@@ -25,11 +25,23 @@
   let currentSearchSuggestions = [];
   let activeSearchSuggestionIndex = -1;
   let visibleVendorCount = 48;
+  let matchedExamVendorIds = new Set();
+  let directoryExamSearchRequest = 0;
+  let directoryExamSearchTimer = null;
   let examLibrary = Array.isArray(window.EXAMS) ? window.EXAMS : [];
   let vendorsById = new Map(vendors.map((vendor) => [vendor.id, vendor]));
   const defaultExamCover = "/assets/exam-covers/aace-psp.webp";
   const examPathPattern = /^\/exams\/([a-z0-9-]+)\/?$/i;
   const vendorPathPattern = /^\/vendors\/([a-z0-9-]+)\/?$/i;
+  async function fetchAll(makeQuery) {
+    const all = [];
+    for (let from = 0; ; from += 1000) {
+      const { data, error } = await makeQuery().range(from, from + 999);
+      if (error) throw error;
+      all.push(...(data || []));
+      if (!data || data.length < 1000) return all;
+    }
+  }
   function goToVendor(vendor) {
     const path = `/vendors/${vendor.id}/`;
     if (window.location.pathname !== path) {
@@ -111,11 +123,15 @@
         ),
       ),
     ];
+    const orderedCategories = [
+      ...certificationCategories.filter((category) => categories.includes(category)),
+      ...categories
+        .filter((category) => !certificationCategories.includes(category))
+        .sort((a, b) => a.localeCompare(b)),
+    ];
     const buttons = [
       "All",
-      ...certificationCategories.filter((category) =>
-        categories.includes(category),
-      ),
+      ...orderedCategories,
     ];
     categoryFilters.innerHTML = buttons
       .map((category) => {
@@ -139,27 +155,25 @@
       const matchesLetter =
         activeLetter === "All" ||
         filterName.toUpperCase().startsWith(activeLetter);
-      const vendorLibraryExams = examLibrary.filter(
-        (exam) => exam.vendorId === vendor.id,
-      );
       const certifications = vendor.certifications || [];
       const searchable = [
         getSearchableRecordText(vendor, ["certifications", "exams"]),
         ...certifications.map((certification) =>
           getSearchableRecordText(certification),
         ),
-        ...(vendor.exams || []).map((exam) => getSearchableRecordText(exam)),
-        ...vendorLibraryExams.map((exam) => getSearchableRecordText(exam)),
       ].join(" ");
       const matchesCategory =
         activeCategory === "All" ||
         certifications.some((certification) =>
           (certification.categories || []).includes(activeCategory),
         );
+      const matchesSearch =
+        matchesSearchTerms(searchable, terms) ||
+        matchedExamVendorIds.has(vendor.id);
       return (
         matchesLetter &&
         matchesCategory &&
-        matchesSearchTerms(searchable, terms)
+        matchesSearch
       );
     });
     if (sort.value === "za") list.reverse();
@@ -227,6 +241,51 @@
     renderAlphabet();
     renderCategoryFilters();
     renderVendors();
+  }
+  function updateDirectoryExamMatches(query) {
+    window.clearTimeout(directoryExamSearchTimer);
+    const request = ++directoryExamSearchRequest;
+    matchedExamVendorIds = new Set();
+    const term = query.trim();
+    if (term.length < 2) {
+      renderVendors();
+      return;
+    }
+    directoryExamSearchTimer = window.setTimeout(async () => {
+      try {
+        const client = window.supabaseClient ||
+          (await import("/js/supabase.js")).supabaseClient;
+        const pattern = `%${String(term).replace(/[\\%_]/g, "\\$&")}%`;
+        const [nameRows, codeRows] = await Promise.all([
+          fetchAll(() =>
+            client
+              .from("exams")
+              .select("id,vendor_id")
+              .eq("is_published", true)
+              .ilike("name", pattern)
+              .order("id"),
+          ),
+          fetchAll(() =>
+            client
+              .from("exams")
+              .select("id,vendor_id")
+              .eq("is_published", true)
+              .ilike("exam_code", pattern)
+              .order("id"),
+          ),
+        ]);
+        if (request !== directoryExamSearchRequest) return;
+        matchedExamVendorIds = new Set(
+          [...nameRows, ...codeRows]
+            .map((row) => row.vendor_id)
+            .filter(Boolean),
+        );
+        renderVendors();
+      } catch (error) {
+        if (request !== directoryExamSearchRequest) return;
+        console.warn("Directory exam search failed:", error);
+      }
+    }, 250);
   }
 
   function buildSearchSuggestions(query) {
@@ -496,6 +555,7 @@
     visibleVendorCount = 48;
     renderVendors();
     renderSearchSuggestions();
+    updateDirectoryExamMatches(search.value);
     updateServerSuggestions(search.value.trim());
   });
   search.addEventListener("focus", renderSearchSuggestions);
@@ -543,6 +603,7 @@
   clearSearch.addEventListener("click", () => {
     search.value = "";
     search.focus();
+    updateDirectoryExamMatches("");
     renderVendors();
     renderSearchSuggestions();
   });
@@ -671,29 +732,34 @@
           `<span class="vendor-category">${escapeHTML(category)}</span>`,
       )
       .join("");
-    const vendorLibraryExams = examLibrary.filter(
-      (exam) => exam.vendorId === vendor.id,
-    );
+    let vendorLibraryExams = [];
+    let vendorExamLoadState = "loading";
+    let vendorExamLoadError = "";
     activeVendorLibraryExams = vendorLibraryExams;
     vendorExamListScrollTop = 0;
     vendorModalBody.scrollTop = 0;
     showVendorExamLibrary();
-    if (window.supabaseClient) {
-      const cacheKey = `examsTurboVendorExams:${vendor.id}`;
-      const useCache = () => {
-        try {
-          const cached = JSON.parse(sessionStorage.getItem(cacheKey) || "null");
-          if (
-            cached &&
-            Date.now() - Number(cached.savedAt || 0) < 5 * 60 * 1000 &&
-            Array.isArray(cached.data)
-          ) return cached.data;
-        } catch {}
-        return null;
-      };
-      const cachedRows = useCache();
-      if (cachedRows) {
-        activeVendorLibraryExams = cachedRows.map((row) => {
+    const demoCartSection = document.getElementById("demoCartSection");
+    vendorLibrarySearch.value = requestedExamId;
+
+    async function loadVendorExams() {
+      vendorExamLoadState = "loading";
+      vendorExamLoadError = "";
+      renderVendorLibrary();
+      try {
+        const client = window.supabaseClient ||
+          (await import("/js/supabase.js")).supabaseClient;
+        const rows = await fetchAll(() =>
+          client
+            .from("exams")
+            .select("id,slug,name,exam_code,vendor_id,short_description,detail_description,question_count,updated_year,price,sale_price,simulator_price,bundle_price,engine_enabled,access_type,cover_image,formats")
+            .eq("vendor_id", vendor.id)
+            .eq("is_published", true)
+            .order("name")
+            .order("id")
+        );
+        if (currentVendor?.id !== vendor.id) return;
+        vendorLibraryExams = rows.map((row) => {
           const normalPrice = Number(row.price);
           const sale = Number(row.sale_price);
           const onSale = sale > 0 && sale < normalPrice;
@@ -719,57 +785,22 @@
             coverImage: row.cover_image || defaultExamCover,
           };
         });
-        renderVendorLibrary();
+        activeVendorLibraryExams = vendorLibraryExams;
+        vendorExamLoadState = "success";
+        const requestedExam = vendorLibraryExams.find(
+          (exam) => exam.id === requestedExamId || exam.slug === requestedExamId,
+        );
+        if (requestedExam) showVendorExamDetail(requestedExam);
+      } catch (error) {
+        console.error(`Could not load published exams for ${vendor.id}:`, error);
+        vendorExamLoadState = "error";
+        vendorExamLoadError = "Could not load exams. Please try again.";
       }
-      window.supabaseClient
-        .from("exams")
-        .select("id,slug,name,exam_code,vendor_id,short_description,detail_description,question_count,updated_year,price,sale_price,simulator_price,bundle_price,engine_enabled,access_type,cover_image,formats")
-        .eq("vendor_id", vendor.id)
-        .eq("is_published", true)
-        .order("name")
-        .order("id")
-        .limit(1000)
-        .then(({ data, error }) => {
-          if (error || !Array.isArray(data)) return;
-          try {
-            sessionStorage.setItem(
-              cacheKey,
-              JSON.stringify({ savedAt: Date.now(), data }),
-            );
-          } catch {}
-          activeVendorLibraryExams = data.map((row) => {
-            const normalPrice = Number(row.price);
-            const sale = Number(row.sale_price);
-            const onSale = sale > 0 && sale < normalPrice;
-            return {
-              id: row.id,
-              slug: row.slug || row.id,
-              sourceSlug: row.slug || row.id,
-              vendorId: row.vendor_id,
-              vendor: vendor.name,
-              examCode: row.exam_code || "",
-              examTitle: row.name,
-              shortDescription: row.short_description || "",
-              detailDescription: row.detail_description || row.short_description || "",
-              questionCount: row.question_count || "",
-              updatedYear: row.updated_year || "2026",
-              price: onSale ? sale : normalPrice,
-              originalPrice: onSale ? normalPrice : null,
-              engineEnabled: row.engine_enabled !== false,
-              simulatorPrice: row.simulator_price,
-              bundlePrice: row.bundle_price,
-              formats: row.formats || [],
-              accessType: row.access_type || "Instant Access",
-              coverImage: row.cover_image || defaultExamCover,
-            };
-          });
-          renderVendorLibrary();
-        });
+      if (currentVendor?.id !== vendor.id) return;
+      modalDialog.classList.toggle("modal-xl", vendorLibraryExams.length > 0);
+      modalDialog.classList.toggle("modal-lg", vendorLibraryExams.length === 0);
+      renderVendorLibrary();
     }
-    modalDialog.classList.toggle("modal-xl", vendorLibraryExams.length > 0);
-    modalDialog.classList.toggle("modal-lg", vendorLibraryExams.length === 0);
-    const demoCartSection = document.getElementById("demoCartSection");
-    vendorLibrarySearch.value = requestedExamId;
 
     function renderVendorLibrary() {
       const term = vendorLibrarySearch.value.trim().toLowerCase();
@@ -787,28 +818,32 @@
             .toLowerCase()
             .includes(term),
       );
-      vendorExamLibrary.innerHTML = filteredExams.length
-        ? filteredExams
-            .map((exam) => {
-              const metrics = [
-                exam.questionCount,
-                exam.updatedYear ? `Updated ${exam.updatedYear}` : "",
-              ].filter(Boolean);
-              const hasPrice =
-                exam.price !== null &&
-                exam.price !== undefined &&
-                Number.isFinite(Number(exam.price));
-              const price = hasPrice
-                ? `$${Number(exam.price).toFixed(2)}`
-                : "";
-              const formats = Array.isArray(exam.formats)
-                ? exam.formats
-                    .filter((format) => typeof format === "string" && format.trim())
-                    .map((format) => format.trim())
-                    .join(", ")
-                : "";
-              const detailUrl = examPageRoute(exam) || "#";
-              return `
+      vendorExamLibrary.innerHTML = vendorExamLoadState === "loading"
+        ? `<li class="certification-empty" aria-live="polite"><i class="fa-solid fa-spinner fa-spin" aria-hidden="true"></i> Loading published exams...</li>`
+        : vendorExamLoadState === "error"
+          ? `<li class="certification-empty" role="alert">${escapeHTML(vendorExamLoadError)} <button type="button" class="btn btn-sm btn-outline-light" data-retry-vendor-exams>Retry</button></li>`
+          : filteredExams.length
+            ? filteredExams
+                .map((exam) => {
+                  const metrics = [
+                    exam.questionCount,
+                    exam.updatedYear ? `Updated ${exam.updatedYear}` : "",
+                  ].filter(Boolean);
+                  const hasPrice =
+                    exam.price !== null &&
+                    exam.price !== undefined &&
+                    Number.isFinite(Number(exam.price));
+                  const price = hasPrice
+                    ? `$${Number(exam.price).toFixed(2)}`
+                    : "";
+                  const formats = Array.isArray(exam.formats)
+                    ? exam.formats
+                        .filter((format) => typeof format === "string" && format.trim())
+                        .map((format) => format.trim())
+                        .join(", ")
+                    : "";
+                  const detailUrl = examPageRoute(exam) || "#";
+                  return `
           <li>
             <a class="vendor-exam-row" href="${escapeHTML(detailUrl)}" data-exam-id="${escapeHTML(exam.id)}" aria-label="View details for ${escapeHTML(exam.examTitle)}">
             <div class="vendor-exam-row-information">
@@ -827,21 +862,25 @@
             </div>
             </a>
           </li>`;
-            })
-            .join("")
-        : term
-          ? ""
-          : `<li class="certification-empty">No verified exam listings are available for this vendor.</li>`;
+                })
+                .join("")
+            : term
+              ? ""
+              : `<li class="certification-empty">No verified exam listings are available for this vendor.</li>`;
       vendorSearchEmpty.hidden =
-        !term || filteredCertifications.length > 0 || filteredExams.length > 0;
+        !term ||
+        vendorExamLoadState !== "success" ||
+        filteredCertifications.length > 0 ||
+        filteredExams.length > 0;
+      vendorExamLibrary.querySelector("[data-retry-vendor-exams]")?.addEventListener(
+        "click",
+        loadVendorExams,
+      );
     }
     vendorLibrarySearch.oninput = renderVendorLibrary;
     renderVendorLibrary();
+    loadVendorExams();
     demoCartSection.hidden = !(vendor.exams || []).length;
-    const requestedExam = vendorLibraryExams.find(
-      (exam) => exam.id === requestedExamId || exam.slug === requestedExamId,
-    );
-    if (requestedExam) showVendorExamDetail(requestedExam);
 
     const examList = document.getElementById("examList");
     examList.innerHTML =
@@ -975,15 +1014,23 @@
   renderAll();
 
   window.dataReady?.then(() => {
-    const freshVendors = Array.isArray(window.VENDORS) ? window.VENDORS : [];
-    if (!freshVendors.length) return;
+    if (!Array.isArray(window.VENDORS)) return;
+    const freshVendors = window.VENDORS;
     vendors = freshVendors;
     vendorsById = new Map(vendors.map((vendor) => [vendor.id, vendor]));
     if (heroVendorCount) heroVendorCount.textContent = vendors.length;
     renderAll();
+    const query = new URLSearchParams(window.location.search);
+    const routeVendorId =
+      query.get("vendor") || window.location.pathname.match(vendorPathPattern)?.[1];
+    const refreshedVendor = routeVendorId && vendorsById.get(routeVendorId);
+    if (refreshedVendor && currentVendor !== refreshedVendor) {
+      openVendor(refreshedVendor, query.get("exam") || "");
+    }
   });
 
   const pendingPath = sessionStorage.getItem("examTurboPendingPath");
+  if (initialSearch) updateDirectoryExamMatches(initialSearch);
   if (pendingPath) {
     sessionStorage.removeItem("examTurboPendingPath");
     const pendingMatch = pendingPath.match(examPathPattern);

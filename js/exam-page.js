@@ -5,7 +5,7 @@
 //     so changes made in the admin panel show up without rebuilding the site.
 //  2) The shared template (exam-template.html, served by 404.html for exams that have no generated page yet).
 //     The exam is found from the address in the browser and the whole page is filled from the database.
-// data-loader.js has a top-level await, so when the code below runs window.EXAMS / window.EXAM_CONTENT are ready.
+// Product details are fetched directly from Supabase; generated pages refresh their baked data on open.
 import { supabaseClient as sb } from "./supabase.js";
 
 window.supabaseClient = sb;

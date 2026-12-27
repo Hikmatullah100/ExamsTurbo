@@ -18,9 +18,19 @@
     document.body.style.overflow = "hidden";
   }
 
-  byId("openCart")?.addEventListener("click", openCart);
   byId("closeCart")?.addEventListener("click", closeCart);
   backdrop?.addEventListener("click", closeCart);
+  document.addEventListener("click", (event) => {
+    if (event.target instanceof Element && event.target.closest("#openCart")) {
+      openCart();
+    }
+  });
+  document.addEventListener("submit", (event) => {
+    if (event.target instanceof HTMLFormElement && event.target.id === "checkoutForm") {
+      event.preventDefault();
+      window.location.href = "/checkout.html";
+    }
+  });
   document.addEventListener("keydown", (event) => {
     if (event.key === "Escape") closeCart();
   });

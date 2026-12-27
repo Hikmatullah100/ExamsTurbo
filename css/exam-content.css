@@ -17,8 +17,9 @@
 /* Demo questions */
 .exam-demo-list { display: grid; gap: 1.5rem; }
 .exam-demo-card { padding: 0; background: transparent; border: 0; }
-.exam-demo-number { display: block; margin: 0 0 0.55rem; color: var(--orange-light, #ff9a2e); font-size: 0.78rem; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; }
-.exam-demo-question { margin: 0 0 1rem; color: #fff; font-weight: 600; line-height: 1.75; text-align: left; white-space: pre-line; }
+.exam-demo-prompt { width: 100%; box-sizing: border-box; margin-bottom: 1rem; padding: 0.9rem 1rem; border: 1px solid rgba(255, 255, 255, 0.16); border-radius: 10px; background: rgba(255,255,255,.03); }
+.exam-demo-number { display: block; margin: 0 0 0.75rem; padding-bottom: 0.6rem; border-bottom: 1px solid rgba(255, 255, 255, 0.16); color: var(--orange-light, #ff9a2e); font-size: 0.78rem; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; }
+.exam-demo-question { margin: 0; color: #fff; font-weight: 600; line-height: 1.75; text-align: left; white-space: pre-wrap; overflow-wrap: anywhere; }
 .exam-demo-options { display: grid; gap: 0.65rem; }
 .exam-demo-option { width: 100%; display: grid; grid-template-columns: 36px minmax(0, 1fr); align-items: center; gap: 0.75rem; padding: 0.75rem 0.85rem; border: 1px solid rgba(255, 255, 255, 0.16); border-radius: 10px; background: rgba(255,255,255,.03); color: #fff; text-align: left; cursor: pointer; }
 .exam-demo-option:hover,

@@ -161,6 +161,18 @@
     };
   }
 
+  function questionTextWithCommandContext(text, articleHtml) {
+    if (!/\bfollowing commands\b/i.test(text) || !articleHtml) return text;
+    const doc = new DOMParser().parseFromString(String(articleHtml), "text/html");
+    doc.body.querySelectorAll("br").forEach((br) => br.replaceWith(doc.createTextNode("\n")));
+    const blocks = Array.from(doc.body.querySelectorAll("p, pre"));
+    const commandBlock = blocks.find((block) =>
+      /^[A-Za-z0-9][A-Za-z0-9._-]*(?:\[[^\]]+\])?(?:\([^)]*\))?#/m.test(block.textContent.trim()),
+    );
+    const commands = commandBlock?.textContent.trim();
+    return commands ? `${text}\n\n${commands}` : text;
+  }
+
   function normScenario(item) {
     if (!item || typeof item !== "object") return null;
     const title = str(item.title ?? item.heading ?? item.name);
@@ -204,7 +216,7 @@
   }
 
   /* ---------- Render: Demo questions ---------- */
-  function renderQuestions(list, examId) {
+  function renderQuestions(list, examId, articleHtml) {
     const qs = list.map(normQuestion).filter(Boolean);
     if (!qs.length) return null;
     const wrap = h("div", { class: "exam-demo-list" });
@@ -214,6 +226,10 @@
       const resetBtn = h("button", { type: "button", class: "btn btn-outline-light btn-sm", hidden: true, text: "Try Again" });
       const optionButtons = [];
       let chosen = -1;
+      const prompt = h("div", { class: "exam-demo-prompt" }, [
+        h("h4", { class: "exam-demo-number", text: `Question ${qi + 1}` }),
+        h("p", { class: "exam-demo-question", text: questionTextWithCommandContext(q.text, articleHtml) }),
+      ]);
       const optionsEl = h("div", { class: "exam-demo-options", role: "group", "aria-label": `Question ${qi + 1} options` });
       q.options.forEach((opt, oi) => {
         const button = h("button", {
@@ -302,8 +318,7 @@
       });
       wrap.appendChild(
         h("article", { class: "exam-demo-card" }, [
-          h("div", { class: "exam-demo-number", text: `Question ${qi + 1}` }),
-          h("p", { class: "exam-demo-question", text: q.text }),
+          prompt,
           optionsEl,
           h("div", { class: "exam-demo-actions" }, [checkBtn, resetBtn]),
           result,
@@ -649,7 +664,7 @@
       }
 
       const examId = String(exam.id).replace(/[^a-zA-Z0-9_-]/g, "-");
-      const demoBlock = renderQuestions(arr(content.demo_questions), examId);
+      const demoBlock = renderQuestions(arr(content.demo_questions), examId, html);
       [
         demoBlock,
         renderFaqs(arr(content.faqs), examId),
