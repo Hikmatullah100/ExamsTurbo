@@ -8,9 +8,13 @@
       content="Discover IT certification vendors, professional credentials, and a community for your learning journey."
     />
     <meta name="theme-color" content="#071A2F" />
+    <link rel="canonical" href="https://examsturbo.com/" />
     <title> IT Certifications, Exam PDF & Study Guides | ExamsTurbo</title>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link rel="preconnect" href="https://zfmjphrmmomqetwybnvf.supabase.co" crossorigin />
+    <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
+    <link rel="preconnect" href="https://cdnjs.cloudflare.com" crossorigin />
     <link
       href="https://fonts.googleapis.com/css2?family=Anton&family=Inter:wght@400;500;600;700;800&display=swap"
       rel="stylesheet"
@@ -44,7 +48,7 @@
           href="/"
           aria-label="ExamsTurbo home"
           ><span class="brand-mark"
-            ><img src="assets/images/exams-turbo-icon.png" alt="" aria-hidden="true"></span
+            ><img src="assets/images/exams-turbo-icon.webp" alt="" width="30" height="30" decoding="async" aria-hidden="true"></span
           ><span
             ><span class="brand-exams">EXAMS</span
             ><span class="brand-turbo">TURBO</span></span
@@ -234,7 +238,7 @@
               >All categories <i class="fa-solid fa-arrow-right ms-1"></i
             ></a>
           </div>
-          <div class="category-tiles">
+          <div class="category-tiles" id="popularExamGrid" aria-live="polite">
             <a href="/vendors/?q=Cloud%20Computing"
               ><i class="fa-solid fa-cloud"></i><span>Cloud Computing</span></a
             ><a href="/vendors/?q=Cybersecurity"
@@ -250,22 +254,74 @@
           </div>
         </div>
       </section>
-      <section class="about-strip section-pad">
-        <div class="container about-inner">
-          <div class="about-icon"><i class="fa-solid fa-compass"></i></div>
-          <div>
-            <div class="section-kicker">A CLEARER WAY FORWARD</div>
-            <h2>BROWSE CERTIFICATION <span>CATEGORIES.</span></h2>
-            <p>
-              Compare learning paths across support, security, data,
-              development, and more.
-            </p>
+      <section class="bulk-package-section section-pad">
+        <div class="container">
+          <div class="section-heading">
+            <div>
+              <div class="section-kicker">SAVE ON MULTIPLE EXAMS</div>
+              <h2>BULK EXAMS <span>PACKAGE</span></h2>
+              <p>Choose different exams and save with one discounted package.</p>
+            </div>
           </div>
-          <a
-            href="/vendors/#certificationCategoryFilters"
-            class="btn btn-orange"
-            >Browse Categories <i class="fa-solid fa-arrow-right ms-2"></i
-          ></a>
+          <div class="bulk-package-grid">
+            <article class="bulk-package-card" role="link" tabindex="0" data-package-url="/bulk-exams.html?package=2" aria-label="Build 2 Exams Files package">
+              <h3>2 Exams Files</h3>
+              <div class="bulk-package-percent"><strong>10%</strong><span>off</span></div>
+              <div class="bulk-package-divider"></div>
+              <ul>
+                <li><i class="fa-solid fa-file-circle-check"></i>2 Different Exams</li>
+                <li><i class="fa-solid fa-clock-rotate-left"></i>Latest and Most Up-todate Dumps</li>
+                <li><i class="fa-solid fa-arrows-rotate"></i>Free 3 Months Updates</li>
+                <li><i class="fa-solid fa-shield-halved"></i>Exam Passing Guarantee</li>
+                <li><i class="fa-solid fa-lock"></i>Secure Payment</li>
+                <li><i class="fa-solid fa-user-shield"></i>Privacy Protection</li>
+              </ul>
+              <span class="btn btn-orange w-100">BUY NOW</span>
+            </article>
+            <article class="bulk-package-card" role="link" tabindex="0" data-package-url="/bulk-exams.html?package=3" aria-label="Build 3 Exams Files package">
+              <h3>3 Exams Files</h3>
+              <div class="bulk-package-percent"><strong>15%</strong><span>off</span></div>
+              <div class="bulk-package-divider"></div>
+              <ul>
+                <li><i class="fa-solid fa-file-circle-check"></i>3 Different Exams</li>
+                <li><i class="fa-solid fa-clock-rotate-left"></i>Latest and Most Up-todate Dumps</li>
+                <li><i class="fa-solid fa-arrows-rotate"></i>Free 3 Months Updates</li>
+                <li><i class="fa-solid fa-shield-halved"></i>Exam Passing Guarantee</li>
+                <li><i class="fa-solid fa-lock"></i>Secure Payment</li>
+                <li><i class="fa-solid fa-user-shield"></i>Privacy Protection</li>
+              </ul>
+              <span class="btn btn-orange w-100">BUY NOW</span>
+            </article>
+            <article class="bulk-package-card featured" role="link" tabindex="0" data-package-url="/bulk-exams.html?package=5" aria-label="Build 5 Exams Files package">
+              <span class="bulk-package-badge">Most popular</span>
+              <h3>5 Exams Files</h3>
+              <div class="bulk-package-percent"><strong>20%</strong><span>off</span></div>
+              <div class="bulk-package-divider"></div>
+              <ul>
+                <li><i class="fa-solid fa-file-circle-check"></i>5 Different Exams</li>
+                <li><i class="fa-solid fa-clock-rotate-left"></i>Latest and Most Up-todate Dumps</li>
+                <li><i class="fa-solid fa-arrows-rotate"></i>Free 3 Months Updates</li>
+                <li><i class="fa-solid fa-shield-halved"></i>Exam Passing Guarantee</li>
+                <li><i class="fa-solid fa-lock"></i>Secure Payment</li>
+                <li><i class="fa-solid fa-user-shield"></i>Privacy Protection</li>
+              </ul>
+              <span class="btn btn-orange w-100">BUY NOW</span>
+            </article>
+            <article class="bulk-package-card" role="link" tabindex="0" data-package-url="/bulk-exams.html?package=10" aria-label="Build 10 Exams Files package">
+              <h3>10 Exams Files</h3>
+              <div class="bulk-package-percent"><strong>25%</strong><span>off</span></div>
+              <div class="bulk-package-divider"></div>
+              <ul>
+                <li><i class="fa-solid fa-file-circle-check"></i>10 Different Exams</li>
+                <li><i class="fa-solid fa-clock-rotate-left"></i>Latest and Most Up-todate Dumps</li>
+                <li><i class="fa-solid fa-arrows-rotate"></i>Free 3 Months Updates</li>
+                <li><i class="fa-solid fa-shield-halved"></i>Exam Passing Guarantee</li>
+                <li><i class="fa-solid fa-lock"></i>Secure Payment</li>
+                <li><i class="fa-solid fa-user-shield"></i>Privacy Protection</li>
+              </ul>
+              <span class="btn btn-orange w-100">BUY NOW</span>
+            </article>
+          </div>
         </div>
       </section>
       <section class="community-promo section-pad">
@@ -322,7 +378,7 @@
         <div class="footer-brand-col">
           <a class="brand footer-brand" href="/"
             ><span class="brand-mark"
-              ><img src="assets/images/exams-turbo-icon.png" alt="" aria-hidden="true"></span
+              ><img src="assets/images/exams-turbo-icon.webp" alt="" width="30" height="30" decoding="async" aria-hidden="true"></span
             ><span
               ><span class="brand-exams">EXAMS</span
               ><span class="brand-turbo">TURBO</span></span
@@ -427,16 +483,15 @@
         </div>
       </div>
     </div>
-    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
-    <script>window.dataReady = new Promise((resolve) => { window.__resolveData = resolve; setTimeout(resolve, 4000); });</script>
-    <script src="js/vendors.js"></script>
-    <script src="js/cart.js"></script>
-    <script src="js/site.js"></script>
-    <script src="js/home-marquee.js"></script>
-    <script src="js/home-reviews.js"></script>
+    <script defer src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+    <script>window.dataReady = Promise.resolve();</script>
+    <script defer src="js/cart.js"></script>
+    <script defer src="js/site.js"></script>
+    <script defer src="js/home-marquee.js"></script>
+    <script defer src="js/home-reviews.js"></script>
     <script type="module" src="./js/supabase.js"></script>
     <script src="js/exam-routes.js"></script>
-    <script type="module" src="js/data-loader.js"></script>
+    <script type="module" src="js/home-popular-exams.js"></script>
     <script type="module" src="js/forms-api.js"></script>
     <script type="module" src="js/promo.js"></script>
   </body>

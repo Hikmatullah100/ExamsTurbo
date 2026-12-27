@@ -1,6 +1,5 @@
-(async () => {
-  await window.dataReady;
-  const vendors = Array.isArray(window.VENDORS) ? window.VENDORS : [];
+(() => {
+  let vendors = Array.isArray(window.VENDORS) ? window.VENDORS : [];
   const grid = document.getElementById("vendorGrid");
   const filters = document.getElementById("alphabetFilters");
   const categoryFilters = document.getElementById(
@@ -26,9 +25,9 @@
   let currentSearchSuggestions = [];
   let activeSearchSuggestionIndex = -1;
   let visibleVendorCount = 48;
-  const examLibrary = Array.isArray(window.EXAMS) ? window.EXAMS : [];
-  const vendorsById = new Map(vendors.map((vendor) => [vendor.id, vendor]));
-  const defaultExamCover = "/assets/exam-covers/aace-psp.jpeg";
+  let examLibrary = Array.isArray(window.EXAMS) ? window.EXAMS : [];
+  let vendorsById = new Map(vendors.map((vendor) => [vendor.id, vendor]));
+  const defaultExamCover = "/assets/exam-covers/aace-psp.webp";
   const examPathPattern = /^\/exams\/([a-z0-9-]+)\/?$/i;
   const vendorPathPattern = /^\/vendors\/([a-z0-9-]+)\/?$/i;
   function goToVendor(vendor) {
@@ -180,7 +179,7 @@
     grid.innerHTML = visible
       .map((vendor) => {
         const logo = vendor.logoUrl
-          ? `<img src="${escapeHTML(vendor.logoUrl)}" alt="${escapeHTML(vendor.name)} logo" loading="lazy" decoding="async" onerror="this.hidden=true;this.nextElementSibling.hidden=false"><span class="vendor-logo-fallback" hidden>${escapeHTML(vendor.logoText || vendor.name)}</span>`
+          ? `<img src="${escapeHTML(vendor.logoUrl)}" alt="${escapeHTML(vendor.name)} logo" width="84" height="84" loading="lazy" decoding="async" onerror="this.hidden=true;this.nextElementSibling.hidden=false"><span class="vendor-logo-fallback" hidden>${escapeHTML(vendor.logoText || vendor.name)}</span>`
           : `<span class="vendor-logo-fallback">${escapeHTML(vendor.logoText || vendor.name)}</span>`;
         const certificationTags = [
           ...new Set(
@@ -332,6 +331,31 @@
     activeSearchSuggestionIndex = -1;
     currentSearchSuggestions = [];
   }
+  function renderSuggestionOptions() {
+    searchSuggestionOptions.innerHTML = currentSearchSuggestions
+      .map(
+        (suggestion, index) => `
+          <button
+            type="button"
+            class="search-suggestion"
+            id="searchSuggestion-${index}"
+            role="option"
+            tabindex="-1"
+            aria-selected="false"
+            data-search-suggestion-index="${index}"
+          >
+            <span class="search-suggestion-title">${escapeHTML(suggestion.title)}</span>
+            <span class="search-suggestion-detail">${escapeHTML(suggestion.detail)}</span>
+            <span class="search-suggestion-type">${escapeHTML(suggestion.type)}</span>
+          </button>`,
+      )
+      .join("");
+    searchSuggestionOptions.hidden = currentSearchSuggestions.length === 0;
+    searchNoResults.hidden = currentSearchSuggestions.length !== 0;
+    searchSuggestions.hidden = false;
+    search.setAttribute("aria-expanded", "true");
+    positionSearchSuggestions();
+  }
   function setActiveSearchSuggestion(index) {
     const options = searchSuggestionOptions.querySelectorAll(
       "[data-search-suggestion-index]",
@@ -370,29 +394,90 @@
     currentSearchSuggestions = buildSearchSuggestions(query);
     activeSearchSuggestionIndex = -1;
     search.removeAttribute("aria-activedescendant");
-    searchSuggestionOptions.innerHTML = currentSearchSuggestions
-      .map(
-        (suggestion, index) => `
-          <button
-            type="button"
-            class="search-suggestion"
-            id="searchSuggestion-${index}"
-            role="option"
-            tabindex="-1"
-            aria-selected="false"
-            data-search-suggestion-index="${index}"
-          >
-            <span class="search-suggestion-title">${escapeHTML(suggestion.title)}</span>
-            <span class="search-suggestion-detail">${escapeHTML(suggestion.detail)}</span>
-            <span class="search-suggestion-type">${escapeHTML(suggestion.type)}</span>
-          </button>`,
-      )
-      .join("");
-    searchSuggestionOptions.hidden = currentSearchSuggestions.length === 0;
-    searchNoResults.hidden = currentSearchSuggestions.length !== 0;
-    searchSuggestions.hidden = false;
-    search.setAttribute("aria-expanded", "true");
-    positionSearchSuggestions();
+    renderSuggestionOptions();
+  }
+
+  let serverSearchTimer = null;
+  let serverSearchRequest = 0;
+  async function searchServerExams(query) {
+    const sb = window.supabaseClient ||
+      (await import("/js/supabase.js")).supabaseClient;
+    const escaped = String(query).replace(/[\\%_]/g, "\\$&");
+    const pattern = `%${escaped}%`;
+    const [exact, code, name] = await Promise.all([
+      sb
+        .from("exams")
+        .select("id,slug,name,exam_code,vendor_id")
+        .eq("is_published", true)
+        .ilike("exam_code", escaped)
+        .limit(8),
+      sb
+        .from("exams")
+        .select("id,slug,name,exam_code,vendor_id")
+        .eq("is_published", true)
+        .ilike("exam_code", pattern)
+        .limit(8),
+      sb
+        .from("exams")
+        .select("id,slug,name,exam_code,vendor_id")
+        .eq("is_published", true)
+        .ilike("name", pattern)
+        .limit(8),
+    ]);
+    const error = [exact, code, name].find((result) => result.error)?.error;
+    if (error) throw error;
+    const rows = [];
+    const seen = new Set();
+    [...(exact.data || []), ...(code.data || []), ...(name.data || [])]
+      .forEach((exam) => {
+        if (seen.has(exam.id)) return;
+        seen.add(exam.id);
+        rows.push(exam);
+      });
+    return rows.slice(0, 8);
+  }
+
+  function updateServerSuggestions(query) {
+    window.clearTimeout(serverSearchTimer);
+    const request = ++serverSearchRequest;
+    if (query.length < 2) return;
+    serverSearchTimer = window.setTimeout(async () => {
+      try {
+        const serverExams = await searchServerExams(query);
+        if (request !== serverSearchRequest) return;
+        const local = buildSearchSuggestions(query);
+        const seen = new Set(local.map((item) => item.key));
+        serverExams.forEach((exam) => {
+          const vendor = vendorsById.get(exam.vendor_id);
+          const code = exam.exam_code || "";
+          const key = `exam:${exam.vendor_id}:${exam.id}`;
+          if (seen.has(key)) return;
+          seen.add(key);
+          local.push({
+            key,
+            kind: "exam",
+            title: exam.name || exam.id,
+            detail: [vendor?.name || exam.vendor_id, code ? `Code ${code}` : ""]
+              .filter(Boolean)
+              .join(" · "),
+            type: code ? `Exam · Code ${code}` : "Exam",
+            vendor,
+            exam: {
+              id: exam.id,
+              slug: exam.slug || exam.id,
+              vendorId: exam.vendor_id,
+              examTitle: exam.name,
+              examCode: code,
+            },
+          });
+        });
+        currentSearchSuggestions = local;
+        activeSearchSuggestionIndex = -1;
+        renderSuggestionOptions();
+      } catch (error) {
+        console.warn("Server exam search failed:", error);
+      }
+    }, 300);
   }
 
   filters.addEventListener("click", (event) => {
@@ -411,6 +496,7 @@
     visibleVendorCount = 48;
     renderVendors();
     renderSearchSuggestions();
+    updateServerSuggestions(search.value.trim());
   });
   search.addEventListener("focus", renderSearchSuggestions);
   search.addEventListener("keydown", (event) => {
@@ -560,7 +646,7 @@
     document.getElementById("vendorModalDescription").textContent =
       vendor.description;
     const logo = vendor.logoUrl
-      ? `<img src="${escapeHTML(vendor.logoUrl)}" alt="${escapeHTML(vendor.name)} logo" decoding="async" onerror="this.hidden=true;this.nextElementSibling.hidden=false"><span class="vendor-logo-fallback" hidden>${escapeHTML(vendor.logoText || vendor.name)}</span>`
+      ? `<img src="${escapeHTML(vendor.logoUrl)}" alt="${escapeHTML(vendor.name)} logo" width="84" height="84" decoding="async" onerror="this.hidden=true;this.nextElementSibling.hidden=false"><span class="vendor-logo-fallback" hidden>${escapeHTML(vendor.logoText || vendor.name)}</span>`
       : `<span class="vendor-logo-fallback">${escapeHTML(vendor.logoText || vendor.name)}</span>`;
     document.getElementById("vendorModalLogo").innerHTML = logo;
     const certifications = vendor.certifications || [];
@@ -592,6 +678,94 @@
     vendorExamListScrollTop = 0;
     vendorModalBody.scrollTop = 0;
     showVendorExamLibrary();
+    if (window.supabaseClient) {
+      const cacheKey = `examsTurboVendorExams:${vendor.id}`;
+      const useCache = () => {
+        try {
+          const cached = JSON.parse(sessionStorage.getItem(cacheKey) || "null");
+          if (
+            cached &&
+            Date.now() - Number(cached.savedAt || 0) < 5 * 60 * 1000 &&
+            Array.isArray(cached.data)
+          ) return cached.data;
+        } catch {}
+        return null;
+      };
+      const cachedRows = useCache();
+      if (cachedRows) {
+        activeVendorLibraryExams = cachedRows.map((row) => {
+          const normalPrice = Number(row.price);
+          const sale = Number(row.sale_price);
+          const onSale = sale > 0 && sale < normalPrice;
+          return {
+            id: row.id,
+            slug: row.slug || row.id,
+            sourceSlug: row.slug || row.id,
+            vendorId: row.vendor_id,
+            vendor: vendor.name,
+            examCode: row.exam_code || "",
+            examTitle: row.name,
+            shortDescription: row.short_description || "",
+            detailDescription: row.detail_description || row.short_description || "",
+            questionCount: row.question_count || "",
+            updatedYear: row.updated_year || "2026",
+            price: onSale ? sale : normalPrice,
+            originalPrice: onSale ? normalPrice : null,
+            engineEnabled: row.engine_enabled !== false,
+            simulatorPrice: row.simulator_price,
+            bundlePrice: row.bundle_price,
+            formats: row.formats || [],
+            accessType: row.access_type || "Instant Access",
+            coverImage: row.cover_image || defaultExamCover,
+          };
+        });
+        renderVendorLibrary();
+      }
+      window.supabaseClient
+        .from("exams")
+        .select("id,slug,name,exam_code,vendor_id,short_description,detail_description,question_count,updated_year,price,sale_price,simulator_price,bundle_price,engine_enabled,access_type,cover_image,formats")
+        .eq("vendor_id", vendor.id)
+        .eq("is_published", true)
+        .order("name")
+        .order("id")
+        .limit(1000)
+        .then(({ data, error }) => {
+          if (error || !Array.isArray(data)) return;
+          try {
+            sessionStorage.setItem(
+              cacheKey,
+              JSON.stringify({ savedAt: Date.now(), data }),
+            );
+          } catch {}
+          activeVendorLibraryExams = data.map((row) => {
+            const normalPrice = Number(row.price);
+            const sale = Number(row.sale_price);
+            const onSale = sale > 0 && sale < normalPrice;
+            return {
+              id: row.id,
+              slug: row.slug || row.id,
+              sourceSlug: row.slug || row.id,
+              vendorId: row.vendor_id,
+              vendor: vendor.name,
+              examCode: row.exam_code || "",
+              examTitle: row.name,
+              shortDescription: row.short_description || "",
+              detailDescription: row.detail_description || row.short_description || "",
+              questionCount: row.question_count || "",
+              updatedYear: row.updated_year || "2026",
+              price: onSale ? sale : normalPrice,
+              originalPrice: onSale ? normalPrice : null,
+              engineEnabled: row.engine_enabled !== false,
+              simulatorPrice: row.simulator_price,
+              bundlePrice: row.bundle_price,
+              formats: row.formats || [],
+              accessType: row.access_type || "Instant Access",
+              coverImage: row.cover_image || defaultExamCover,
+            };
+          });
+          renderVendorLibrary();
+        });
+    }
     modalDialog.classList.toggle("modal-xl", vendorLibraryExams.length > 0);
     modalDialog.classList.toggle("modal-lg", vendorLibraryExams.length === 0);
     const demoCartSection = document.getElementById("demoCartSection");
@@ -638,7 +812,7 @@
           <li>
             <a class="vendor-exam-row" href="${escapeHTML(detailUrl)}" data-exam-id="${escapeHTML(exam.id)}" aria-label="View details for ${escapeHTML(exam.examTitle)}">
             <div class="vendor-exam-row-information">
-              <img class="vendor-exam-row-cover" src="${escapeHTML(exam.coverImage || defaultExamCover)}" alt="${escapeHTML(exam.examCode)} exam preparation book cover" loading="lazy" decoding="async">
+              <img class="vendor-exam-row-cover" src="${escapeHTML(exam.coverImage || defaultExamCover)}" alt="${escapeHTML(exam.examCode)} exam preparation book cover" width="1024" height="1024" loading="lazy" decoding="async">
               <div>
                 <span class="vendor-exam-row-code">${escapeHTML(exam.examCode)}</span>
                 ${metrics.length ? `<span class="vendor-exam-row-meta">${metrics.map(escapeHTML).join(" · ")}</span>` : ""}
@@ -799,6 +973,15 @@
   const heroVendorCount = document.getElementById("heroVendorCount");
   if (heroVendorCount) heroVendorCount.textContent = vendors.length;
   renderAll();
+
+  window.dataReady?.then(() => {
+    const freshVendors = Array.isArray(window.VENDORS) ? window.VENDORS : [];
+    if (!freshVendors.length) return;
+    vendors = freshVendors;
+    vendorsById = new Map(vendors.map((vendor) => [vendor.id, vendor]));
+    if (heroVendorCount) heroVendorCount.textContent = vendors.length;
+    renderAll();
+  });
 
   const pendingPath = sessionStorage.getItem("examTurboPendingPath");
   if (pendingPath) {

@@ -41,7 +41,14 @@
 
       <section class="engine-right">
         <div class="engine-topbar">
-          <a id="engineExit" href="/"><i class="fa-solid fa-arrow-left-long"></i> Exit</a>
+          <button type="button" class="engine-fullscreen-toggle" id="engineFullscreen" aria-label="Toggle fullscreen">
+            <i class="fa-solid fa-expand" aria-hidden="true"></i>
+            <span>Fullscreen</span>
+          </button>
+          <button type="button" class="engine-close" id="engineExit">
+            <i class="fa-solid fa-xmark" aria-hidden="true"></i>
+            <span>Close</span>
+          </button>
         </div>
         <div id="engineStatus" class="engine-status" role="status" aria-live="polite"></div>
         <div id="engineSetup" class="engine-screen">
@@ -51,13 +58,14 @@
             <div id="enginePriceSummary" class="text-secondary small"></div>
             <div id="engineAccessStatus" class="text-secondary small"></div>
           </div>
+          <div id="engineAttempts"></div>
           <div class="engine-mode-grid" role="radiogroup" aria-label="Question mode">
-            <button type="button" class="engine-mode-card active" data-mode="rapid" role="radio" aria-checked="true">
+            <button type="button" class="engine-mode-card" data-mode="rapid" role="radio" aria-checked="false">
               <span class="engine-mode-icon"><i class="fa-solid fa-bolt"></i></span>
               <span><strong>Rapid</strong><small>Read questions with answers and explanations.</small></span>
               <i class="fa-solid fa-chevron-right"></i>
             </button>
-            <button type="button" class="engine-mode-card" data-mode="practice" role="radio" aria-checked="false">
+            <button type="button" class="engine-mode-card active" data-mode="practice" role="radio" aria-checked="true">
               <span class="engine-mode-icon"><i class="fa-solid fa-list-check"></i></span>
               <span><strong>Practice</strong><small>Choose an answer, then check it immediately.</small></span>
               <i class="fa-solid fa-chevron-right"></i>
@@ -72,11 +80,22 @@
           <section class="engine-options" aria-labelledby="engineOptionsTitle">
             <h3 id="engineOptionsTitle">Options</h3>
             <div class="engine-option-grid">
-              <label>From question
+              <label id="engineFromLabel">From question
                 <input id="engineFrom" type="number" min="1" value="1" />
               </label>
-              <label>To question
+              <label id="engineToLabel">To question
                 <input id="engineTo" type="number" min="1" value="5" />
+              </label>
+              <label id="engineTimeLabel" hidden>Time limit
+                <select id="engineTimeLimit">
+                  <option value="15">15 minutes</option>
+                  <option value="30">30 minutes</option>
+                  <option value="45">45 minutes</option>
+                  <option value="60" selected>60 minutes</option>
+                  <option value="90">90 minutes</option>
+                  <option value="120">120 minutes</option>
+                  <option value="180">180 minutes</option>
+                </select>
               </label>
               <label>Passing %
                 <input id="enginePassing" type="number" min="1" max="100" value="70" />
@@ -114,7 +133,7 @@
       </section>
     </main>
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
-    <script src="/js/test-engine-config.js?v=20261226-0029"></script>
-    <script type="module" src="/js/engine.js?v=20261226-0029"></script>
+    <script src="/js/test-engine-config.js?v=20261227-0646"></script>
+    <script type="module" src="/js/engine.js?v=20261227-0646"></script>
   </body>
 </html>

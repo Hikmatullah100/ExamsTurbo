@@ -1,6 +1,6 @@
 import { supabaseClient as sb } from "./supabase.js";
 
-const EXAM_TIMER_SECONDS = 90 * 60;
+const EXAM_TIMER_SECONDS = 60 * 60;
 const DEMO_LIMIT = 5;
 const $ = (id) => document.getElementById(id);
 
@@ -17,16 +17,22 @@ let currentExam = null;
 let hasAccess = false;
 let questions = [];
 let options = [];
-let selectedMode = "rapid";
+let selectedMode = "practice";
 let quizQuestions = [];
 let quizIndex = 0;
 let answers = {};
 let checked = {};
 let timerId = null;
 let remainingSeconds = EXAM_TIMER_SECONDS;
+let quizInProgress = false;
 
 function setStatus(message) {
   $("engineStatus").textContent = message || "";
+}
+
+function updateAttempts() {
+  const container = $("engineAttempts");
+  if (container) container.innerHTML = renderAttempts();
 }
 
 function imageList(value) {
@@ -153,6 +159,7 @@ async function loadCatalog() {
 
 async function selectExam(examId) {
   currentExam = exams.find((exam) => exam.id === examId) || null;
+  updateAttempts();
   if (!currentExam) {
     setStatus("Test Engine is not available for this exam.");
     $("engineSetup").hidden = true;
@@ -281,7 +288,9 @@ async function loadQuestions() {
   $("engineTo").max = String(Math.max(1, count));
   $("engineStatus").textContent = hasAccess
     ? `${count} questions available.`
-    : `${count} demo questions available.`;
+    : count
+      ? `${count} demo questions available.`
+      : "No demo questions added yet";
 }
 
 function limitedQuestions() {
@@ -320,7 +329,7 @@ function formatTime(seconds) {
 }
 
 function startTimer() {
-  remainingSeconds = EXAM_TIMER_SECONDS;
+  remainingSeconds = Number($("engineTimeLimit").value || 60) * 60;
   $("engineTimer").hidden = false;
   $("engineTimer").querySelector("span").textContent = formatTime(remainingSeconds);
   stopTimer();
@@ -336,9 +345,11 @@ function startTimer() {
 
 function startQuiz() {
   if (!currentExam) return setStatus("Choose an exam first.");
-  if (!questions.length) return setStatus("No questions are available.");
+  if (!questions.length) return setStatus("No demo questions added yet");
 
-  let selected = limitedQuestions();
+  let selected = selectedMode === "exam"
+    ? [...questions]
+    : limitedQuestions();
   if (!selected.length) return setStatus("No questions match the selected range.");
   if (selectedMode === "exam") selected = shuffle(selected);
 
@@ -346,6 +357,7 @@ function startQuiz() {
   quizIndex = 0;
   answers = {};
   checked = {};
+  quizInProgress = true;
   $("engineSetup").hidden = true;
   $("engineResult").hidden = true;
   $("engineQuiz").hidden = false;
@@ -357,6 +369,7 @@ function startQuiz() {
       : "Exam Question";
   $("engineTimer").hidden = selectedMode !== "exam";
   if (selectedMode === "exam") startTimer();
+  requestFullscreen();
   renderQuestion();
 }
 
@@ -374,20 +387,23 @@ async function renderQuestion() {
   if (question.type === "self_check") {
     optionsHtml = `<div class="engine-explanation">This is a self-check question. Review the explanation and mark it complete when ready.</div>`;
   } else {
-    optionsHtml = `<div class="engine-options-list">${questionOptions.map((option) => {
+    const multiple = question.type === "multiple";
+    const instruction = multiple
+      ? "Select all that apply"
+      : "Select one answer";
+    optionsHtml = `<div class="engine-option-instruction">${instruction}</div><div class="engine-options-list" role="${multiple ? "group" : "radiogroup"}" aria-label="${instruction}">${questionOptions.map((option, optionIndex) => {
       const selected = selectedAnswers.includes(option.id);
       let state = selected ? " selected" : "";
       if ((selectedMode === "practice" && checked[question.id]) || selectedMode === "rapid" || selectedMode === "exam" && checked[question.id]) {
         if (option.is_correct) state += " correct";
         else if (selected) state += " wrong";
       }
-      const inputType = question.type === "multiple" ? "checkbox" : "radio";
       const locked = (selectedMode === "practice" && checked[question.id]) ||
         (selectedMode === "exam" && checked[question.id]);
-      return `<label class="engine-option${state}">
-        <input type="${inputType}" name="answer-${question.id}" value="${esc(option.id)}" ${selected ? "checked" : ""} ${locked ? "disabled" : ""} />
+      return `<button type="button" class="engine-option${state}" data-option-id="${esc(option.id)}" data-letter="${String.fromCharCode(65 + optionIndex)}" ${locked ? "disabled" : ""} aria-pressed="${selected}">
+        <span class="engine-option-letter">${String.fromCharCode(65 + optionIndex)}</span>
         <span>${esc(option.option_text)}</span>
-      </label>`;
+      </button>`;
     }).join("")}</div>`;
   }
 
@@ -409,16 +425,28 @@ async function renderQuestion() {
     ${explanation ? `<div class="engine-explanation">${explanation}</div>` : ""}
   `;
 
-  $("engineQuestionCard").querySelectorAll("input").forEach((input) => {
-    input.addEventListener("change", () => {
+  $("engineQuestionCard").addEventListener("keydown", (event) => {
+    const index = event.key.toUpperCase().charCodeAt(0) - 65;
+    if (index >= 0 && index < questionOptions.length) {
+      event.preventDefault();
+      $("engineQuestionCard")
+        .querySelector(`[data-letter="${event.key.toUpperCase()}"]`)
+        ?.click();
+    }
+  });
+
+  $("engineQuestionCard").querySelectorAll("[data-option-id]").forEach((button) => {
+    button.addEventListener("click", () => {
+      const optionId = button.dataset.optionId;
       if (question.type === "multiple") {
-        answers[question.id] = [...$("engineQuestionCard").querySelectorAll("input:checked")].map((item) => item.value);
+        const current = answers[question.id] || [];
+        answers[question.id] = current.includes(optionId)
+          ? current.filter((id) => id !== optionId)
+          : [...current, optionId];
       } else {
-        answers[question.id] = [input.value];
+        answers[question.id] = [optionId];
       }
-      $("engineQuestionCard").querySelectorAll(".engine-option").forEach((label) => label.classList.remove("selected"));
-      $("engineQuestionCard").querySelectorAll("input:checked").forEach((item) =>
-        item.closest(".engine-option")?.classList.add("selected"));
+      renderQuestion();
     });
   });
 
@@ -484,6 +512,7 @@ function isCorrect(question) {
 
 function showResults(autoSubmitted) {
   stopTimer();
+  quizInProgress = false;
   $("engineQuiz").hidden = true;
   $("engineResult").hidden = false;
 
@@ -527,6 +556,41 @@ function showResults(autoSubmitted) {
   `;
 
   renderReview();
+  saveAttempt(score, passed);
+  updateAttempts();
+}
+
+function saveAttempt(score, passed) {
+  if (!currentExam) return;
+  const key = `examsTurboAttempts:${currentExam.id}`;
+  let attempts = [];
+  try {
+    attempts = JSON.parse(localStorage.getItem(key) || "[]");
+  } catch {}
+  attempts.unshift({
+    date: new Date().toISOString(),
+    mode: selectedMode,
+    score,
+    passed,
+  });
+  localStorage.setItem(key, JSON.stringify(attempts.slice(0, 5)));
+}
+
+function renderAttempts() {
+  if (!currentExam) return "";
+  let attempts = [];
+  try {
+    attempts = JSON.parse(
+      localStorage.getItem(`examsTurboAttempts:${currentExam.id}`) || "[]",
+    );
+  } catch {}
+  if (!attempts.length) return "";
+  return `<section class="engine-attempts">
+    <h3>Last 5 Attempts</h3>
+    ${attempts.slice(0, 5).map((attempt) =>
+      `<div><span>${new Date(attempt.date).toLocaleDateString()}</span><strong>${attempt.mode}</strong><span>${attempt.score}% · ${attempt.passed ? "Passed" : "Not passed"}</span></div>`
+    ).join("")}
+  </section>`;
 }
 
 async function renderReview() {
@@ -612,8 +676,46 @@ document.querySelectorAll(".engine-mode-card").forEach((button) => {
       item.classList.toggle("active", active);
       item.setAttribute("aria-checked", String(active));
     });
+    const exam = selectedMode === "exam";
+    $("engineFromLabel").hidden = exam;
+    $("engineToLabel").hidden = exam;
+    $("engineTimeLabel").hidden = !exam;
   });
 });
+
+function requestFullscreen() {
+  const target = document.documentElement;
+  if (document.fullscreenElement || !target.requestFullscreen) return;
+  target.requestFullscreen().catch(() => {});
+}
+
+function toggleFullscreen() {
+  if (document.fullscreenElement) {
+    document.exitFullscreen().catch(() => {});
+  } else {
+    requestFullscreen();
+  }
+}
+
+function closeEngineTab() {
+  if (quizInProgress && !window.confirm("A quiz is in progress. Close the simulator?")) {
+    return;
+  }
+  window.close();
+  window.setTimeout(() => {
+    if (!window.closed) {
+      const fallback =
+        window.ExamRoutes?.localPagePath(currentExam) ||
+        window.ExamRoutes?.pagePath(currentExam, vendors) ||
+        document.referrer ||
+        "/";
+      window.location.replace(fallback);
+    }
+  }, 100);
+}
+
+$("engineFullscreen").addEventListener("click", toggleFullscreen);
+$("engineExit").addEventListener("click", closeEngineTab);
 
 $("engineExamPicker").addEventListener("change", () => selectExam($("engineExamPicker").value));
 $("engineStart").addEventListener("click", startQuiz);

@@ -52,8 +52,9 @@ export function readQuestions(text) {
   const [header, ...body] = parseCsv(text);
   if (!header) throw new Error("CSV is empty.");
   const names = header.map((h) => h.trim().toLowerCase());
-  const missing = ["topic", "type", "question_text"].filter((n) => !names.includes(n));
-  if (missing.length) throw new Error(`These columns are missing: ${missing.join(", ")}`);
+  if (!names.includes("question_text") && !names.includes("question_images")) {
+    throw new Error("These columns are missing: question_text or question_images");
+  }
 
   const items = [];
   const errors = [];
@@ -63,7 +64,7 @@ export function readQuestions(text) {
     const list = (name) => get(name).split("|").map((s) => s.trim()).filter(Boolean);
     const problems = [];
 
-    const type = get("type").toLowerCase();
+    const type = get("type").toLowerCase() || "single";
     const topic = get("topic");
     const question = get("question_text");
     const images = list("question_images");
@@ -76,7 +77,6 @@ export function readQuestions(text) {
       .map((name) => ({ letter: name.replace("option_", "").toUpperCase(), text: get(name) }))
       .filter((o) => o.text);
 
-    if (!topic) problems.push("topic is empty");
     if (!TYPES.includes(type)) problems.push("invalid type (single, multiple, self_check)");
     if (!question && !images.length) problems.push("question_text or question_images is required");
     if (!["", "yes", "no", "true", "false", "1", "0"].includes(demo)) problems.push("enter yes or no for is_demo");
@@ -276,7 +276,10 @@ export async function initQuestionsAdmin(root) {
     const enabled = Boolean($("aqExam").value);
     $("aqTopicSelect").replaceChildren(new Option("Select topic", ""));
     topics.forEach((topic) => $("aqTopicSelect").append(new Option(topic.name, topic.id)));
-    $("aqFormTopic").replaceChildren(...topics.map((topic) => new Option(topic.name, topic.id)));
+    $("aqFormTopic").replaceChildren(
+      new Option("No topic", ""),
+      ...topics.map((topic) => new Option(topic.name, topic.id)),
+    );
     $("aqTopicName").disabled = !enabled;
     $("aqTopicAdd").disabled = !enabled;
     $("aqTopicSelect").disabled = !enabled || !topics.length;
@@ -679,7 +682,7 @@ export async function initQuestionsAdmin(root) {
       const demos = questions.filter((q) => q.is_demo).length + fresh.filter((i) => i.record.is_demo).length;
       if (demos > DEMO_LIMIT) throw new Error(`This would create ${demos} demos; the limit is ${DEMO_LIMIT}.`);
 
-      const names = [...new Set(fresh.map((i) => i.topic))];
+      const names = [...new Set(fresh.map((i) => i.topic).filter(Boolean))];
       const topicIds = new Map();
       if (names.length) {
         const { error } = await db.from("engine_topics").upsert(
@@ -759,7 +762,6 @@ export async function initQuestionsAdmin(root) {
     const topicId = $("aqFormTopic").value;
     const text = $("aqFormText").value.trim();
     const explanation = $("aqFormExplanation").value.trim();
-    if (!topicId) throw new Error("Select a topic.");
     if (!text && !questionImages.length) throw new Error("Enter question text or add a question image.");
     if (type === "self_check") {
       if (!explanation && !explanationImages.length) throw new Error("Self-check questions require an explanation or an explanation image.");
@@ -820,7 +822,7 @@ export async function initQuestionsAdmin(root) {
         const wouldAddDemo = editingQuestionId ? !original?.is_demo : true;
         if (wouldAddDemo && existing >= DEMO_LIMIT) throw new Error(`The demo limit is ${DEMO_LIMIT}. Remove a demo first.`);
       }
-      const payload = { ...item.record, exam_id: examId, topic_id: topicId };
+      const payload = { ...item.record, exam_id: examId, topic_id: topicId || null };
       let questionId = editingQuestionId;
       if (editingQuestionId) {
         const { error } = await db.from("engine_questions").update(payload).eq("id", editingQuestionId);
@@ -987,16 +989,15 @@ export async function initQuestionsAdmin(root) {
       $("aqPdfMessage").textContent = "Select an exam first.";
       return;
     }
-    if (!$("aqTopicSelect").value) {
-      $("aqPdfMessage").textContent = "Select a topic first.";
-      return;
-    }
     $("aqPdfProgressWrap").hidden = false;
     try {
       const parsed = await parseSelectedPdf(file);
       pdfCleanItems = parsed.clean;
       pdfFlaggedRows = parsed.flagged;
-      pdfCleanItems.forEach((item) => { item.topic = $("aqTopicSelect").selectedOptions[0].text; });
+      const topicName = $("aqTopicSelect").value
+        ? $("aqTopicSelect").selectedOptions[0].text
+        : "";
+      pdfCleanItems.forEach((item) => { item.topic = topicName; });
       $("aqPdfProgressWrap").hidden = true;
       renderPdfPreview();
       $("aqPdfImport").hidden = !pdfCleanItems.length;

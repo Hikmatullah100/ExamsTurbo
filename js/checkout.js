@@ -21,6 +21,7 @@ const contentEl = document.getElementById("checkoutContent");
 const successEl = document.getElementById("checkoutSuccess");
 
 let cartIds = [];
+let cartPackage = null;
 let couponCode = "";
 let requestInFlight = false;
 let buttonsRendered = false;
@@ -41,15 +42,32 @@ function centsToMoney(cents) {
   return `$${(Number(cents) / 100).toFixed(2)}`;
 }
 
-function readCartIds() {
+function readCartPayload() {
   try {
     const stored = JSON.parse(localStorage.getItem(STORAGE_KEY) || "[]");
-    if (!Array.isArray(stored)) return [];
+    if (!Array.isArray(stored)) return { ids: [], package: null };
 
     const ids = [];
     const seen = new Set();
+    let packageData = null;
 
     for (const item of stored) {
+      if (item?.product === "package" && Array.isArray(item.items)) {
+        packageData = {
+          size: Number(item.size),
+          items: item.items
+            .filter((entry) =>
+              entry &&
+              typeof entry.id === "string" &&
+              ["pdf", "engine", "bundle"].includes(entry.product),
+            )
+            .map((entry) => ({
+              id: entry.id,
+              product: entry.product,
+            })),
+        };
+        continue;
+      }
       if (
         item &&
         typeof item.id === "string" &&
@@ -65,9 +83,9 @@ function readCartIds() {
       }
     }
 
-    return ids;
+    return { ids, package: packageData };
   } catch {
-    return [];
+    return { ids: [], package: null };
   }
 }
 
@@ -95,6 +113,26 @@ function renderPreview(preview) {
     itemsEl.appendChild(row);
   }
 
+  if (preview.package?.items?.length) {
+    const group = document.createElement("div");
+    group.className = "checkout-package";
+    const title = document.createElement("h3");
+    title.textContent = `${preview.package.size} Exams Files Package`;
+    const detail = document.createElement("p");
+    detail.textContent = preview.packageApplied
+      ? `${preview.package.discountPercent}% package discount applied`
+      : "Package incomplete — discount removed";
+    group.append(title, detail);
+    preview.package.items.forEach((item) => {
+      const row = document.createElement("div");
+      row.className = "checkout-package-item";
+      row.textContent =
+        `${item.code ? `${item.code} · ` : ""}${item.name} · ${item.product === "engine" ? "Exam Simulator" : item.product === "bundle" ? "PDF + Exam Simulator" : "PDF Study Guide"}`;
+      group.append(row);
+    });
+    itemsEl.append(group);
+  }
+
   subtotalEl.textContent = centsToMoney(preview.subtotalCents);
 
   const discountCents = Number(preview.discountCents) || 0;
@@ -102,6 +140,16 @@ function renderPreview(preview) {
   discountEl.textContent = discountCents > 0 ? `-${centsToMoney(discountCents)}` : "$0.00";
 
   totalEl.textContent = centsToMoney(preview.totalCents);
+
+  if (preview.packageApplied) {
+    couponInput.disabled = true;
+    applyCouponButton.disabled = true;
+    couponMessage.textContent =
+      "Package discount cannot be combined with coupon codes.";
+  } else {
+    couponInput.disabled = false;
+    applyCouponButton.disabled = false;
+  }
 }
 
 function setRequestInFlight(inFlight) {
@@ -167,6 +215,7 @@ async function applyCoupon() {
   try {
     const preview = await callFunction("paypal-create-order", {
       items: cartIds,
+      package: cartPackage,
       coupon: enteredCode,
       preview: true,
     });
@@ -176,7 +225,9 @@ async function applyCoupon() {
       couponMessage.textContent = "Coupon applied.";
     } else {
       couponCode = "";
-      couponMessage.textContent = "Coupon not valid";
+      couponMessage.textContent = preview.packageApplied
+        ? "Package discount cannot be combined with coupon codes."
+        : "Coupon not valid";
     }
 
     renderPreview(preview);
@@ -236,6 +287,7 @@ async function renderFundingButton(paypal, fundingSource, containerId) {
       try {
         const result = await callFunction("paypal-create-order", {
           items: cartIds,
+          package: cartPackage,
           coupon: couponCode,
         });
 
@@ -355,7 +407,9 @@ async function initializeCheckout() {
 
   document.getElementById("checkoutEmail").textContent = data.session.user.email || "";
 
-  cartIds = readCartIds();
+  const payload = readCartPayload();
+  cartIds = payload.ids;
+  cartPackage = payload.package;
   applyCouponButton.addEventListener("click", applyCoupon);
 
   couponInput.addEventListener("input", () => {
@@ -376,6 +430,7 @@ async function initializeCheckout() {
   try {
     const preview = await callFunction("paypal-create-order", {
       items: cartIds,
+      package: cartPackage,
       preview: true,
     });
 

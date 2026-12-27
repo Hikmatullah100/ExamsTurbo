@@ -53,106 +53,43 @@ function toVendor(row) {
 }
 
 async function loadVendors() {
+  const cacheKey = "examsTurboVendors:v1";
+  const cacheMaxAge = 5 * 60 * 1000;
+  try {
+    const cached = JSON.parse(sessionStorage.getItem(cacheKey) || "null");
+    if (
+      cached &&
+      Date.now() - Number(cached.savedAt || 0) < cacheMaxAge &&
+      Array.isArray(cached.data)
+    ) {
+      window.VENDORS = cached.data.map(toVendor);
+      return;
+    }
+  } catch {}
+
   const data = await fetchAll(() =>
     supabaseClient
       .from("vendors")
-      .select("*, certifications(*)")
+      .select(
+        "id,name,sort_name,official_url,logo_url,logo_text,categories,description,show_in_marquee,certifications(*)",
+      )
       .order("name")
       .order("id"),
   );
   if (!data.length) throw new Error("vendors table is empty");
+  try {
+    sessionStorage.setItem(
+      cacheKey,
+      JSON.stringify({ savedAt: Date.now(), data }),
+    );
+  } catch {}
   window.VENDORS = data.map(toVendor);
-}
-
-function toExam(row) {
-  const vendor = (window.VENDORS || []).find((v) => v.id === row.vendor_id);
-  const vendorName = vendor?.name || row.vendor_id;
-  const defaultCover = "/assets/exam-covers/aace-psp.jpeg";
-  // buildExamArticle js/exams.js me banta hai (wo is file se pehle load hoti hai)
-  const article = window.buildExamArticle
-    ? window.buildExamArticle(vendorName)
-    : null;
-  const normalPrice = Number(row.price);
-  const sale = row.sale_price === null || row.sale_price === undefined || row.sale_price === ""
-    ? null
-    : Number(row.sale_price);
-  const onSale = Number.isFinite(normalPrice) && sale !== null && Number.isFinite(sale) && sale > 0 && sale < normalPrice;
-  return {
-    id: row.id,
-    slug: row.slug || row.id,
-    sourceSlug: row.slug || row.id,
-    vendorId: row.vendor_id,
-    vendor: vendorName,
-    examCode: row.exam_code || "",
-    examTitle: row.name,
-    shortDescription: row.short_description || "",
-    detailDescription: row.detail_description || row.short_description || "",
-    questionCount: row.question_count || "",
-    updatedYear: row.updated_year || "2026",
-    price: onSale ? sale : normalPrice,
-    originalPrice: onSale ? normalPrice : null,
-    engineEnabled: row.engine_enabled === true,
-    simulatorPrice: row.simulator_price,
-    bundlePrice: row.bundle_price,
-    formats: row.formats || [],
-    accessType: row.access_type || "Instant Access",
-    coverImage: rootAssetUrl(row.cover_image, defaultCover),
-    benefits: article ? article.benefits : [],
-    article,
-  };
-}
-
-async function loadExams() {
-  const data = await fetchAll(() =>
-    supabaseClient
-      .from("exams")
-      .select("*")
-      .eq("is_published", true)
-      .order("name")
-      .order("id"),
-  );
-  if (!data.length) throw new Error("exams table is empty");
-  const exams = data.map(toExam);
-  window.EXAMS = window.ExamRoutes
-    ? window.ExamRoutes.assignExamSlugs(exams, window.VENDORS || [])
-    : exams;
-}
-
-// Sirf published exam content (RLS bhi yehi guarantee karti hai). exam_id -> row
-async function loadExamContent() {
-  const data = await fetchAll(() =>
-    supabaseClient
-      .from("exam_content")
-      .select(
-        "exam_id, meta_title, meta_description, meta_keywords, faqs, demo_questions, scenarios, article_html",
-      )
-      .eq("status", "published")
-      .order("exam_id"),
-  );
-  const map = {};
-  (data || []).forEach((row) => {
-    map[row.exam_id] = row;
-  });
-  window.EXAM_CONTENT = map;
 }
 
 try {
   await loadVendors();
 } catch (error) {
   console.warn("Supabase vendors load failed, using static vendors.js:", error);
-}
-
-try {
-  await loadExams();
-} catch (error) {
-  console.warn("Supabase exams load failed, using static exams.js data:", error);
-}
-
-try {
-  await loadExamContent();
-} catch (error) {
-  window.EXAM_CONTENT = {};
-  console.warn("Supabase exam_content load failed, exam pages show default content:", error);
 } finally {
   window.__resolveData?.();
 }

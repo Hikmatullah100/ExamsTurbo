@@ -11,7 +11,7 @@
   margin: 32px auto;
   display: grid;
   grid-template-columns: minmax(260px, 34%) 1fr;
-  overflow: hidden;
+  overflow: visible;
   border: 1px solid rgba(255, 255, 255, 0.10);
   border-radius: 18px;
   background: var(--secondary-bg);
@@ -19,7 +19,12 @@
 }
 
 .engine-left {
+  position: sticky;
+  top: 32px;
+  align-self: start;
+  max-height: calc(100vh - 64px);
   min-height: 720px;
+  overflow-y: auto;
   padding: 28px;
   background:
     radial-gradient(circle at 50% 82%, rgba(255, 122, 0, 0.20), transparent 28%),
@@ -111,7 +116,7 @@
 .engine-cover {
   width: 72%;
   max-width: 260px;
-  max-height: 340px;
+  max-height: min(340px, calc(100vh - 300px));
   margin: 38px auto 0;
   display: block;
   border: 1px solid rgba(255, 255, 255, 0.12);
@@ -129,15 +134,42 @@
 .engine-topbar {
   display: flex;
   justify-content: flex-end;
+  gap: 8px;
   min-height: 36px;
 }
 
-.engine-topbar a {
+.engine-topbar a,
+.engine-fullscreen-toggle,
+.engine-close {
   font-family: "Inter", sans-serif;
   font-size: 14px;
   font-weight: 800;
   letter-spacing: 0;
   color: var(--secondary-text);
+}
+.engine-fullscreen-toggle,
+.engine-close {
+  min-height: 38px;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 8px 12px;
+  border: 1px solid rgba(255,255,255,.28);
+  border-radius: 8px;
+  background: rgba(7,26,47,.72);
+  color: #fff;
+  cursor: pointer;
+}
+.engine-close {
+  border-color: rgba(255,107,122,.55);
+  background: rgba(255,107,122,.12);
+  color: #ff9aa5;
+}
+.engine-fullscreen-toggle:hover,
+.engine-close:hover {
+  border-color: var(--orange);
+  background: rgba(255,122,0,.16);
+  color: #fff;
 }
 
 .engine-status {
@@ -254,6 +286,15 @@
   padding: 9px 10px;
   border: 1px solid rgba(255, 255, 255, 0.18);
   border-radius: 8px;
+}
+.engine-option-grid select {
+  width: 100%;
+  margin-top: 6px;
+  padding: 9px 10px;
+  border: 1px solid rgba(255,255,255,.18);
+  border-radius: 8px;
+  background: #071a2f;
+  color: #fff;
 }
 
 .engine-actions,
@@ -376,18 +417,43 @@
 }
 
 .engine-options-list {
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: 1fr;
 }
 
 .engine-option {
-  display: flex;
-  align-items: flex-start;
+  width: 100%;
+  display: grid;
+  grid-template-columns: 34px minmax(0, 1fr);
+  align-items: center;
   gap: 10px;
   padding: 11px 12px;
   border: 1px solid rgba(255, 255, 255, 0.12);
   border-radius: 8px;
   background: rgba(255, 255, 255, 0.03);
   cursor: pointer;
+  color: #fff;
+  text-align: left;
+}
+.engine-option-letter {
+  width: 34px;
+  height: 34px;
+  display: grid;
+  place-items: center;
+  border: 1px solid rgba(255,255,255,.22);
+  border-radius: 8px;
+  background: rgba(255,255,255,.05);
+  font-weight: 900;
+}
+.engine-option.selected .engine-option-letter {
+  border-color: var(--orange);
+  background: var(--orange);
+  color: var(--primary-bg);
+}
+.engine-option-instruction {
+  margin: 0 0 8px;
+  color: var(--secondary-text);
+  font-size: 13px;
+  font-weight: 700;
 }
 
 .engine-option.selected {
@@ -525,6 +591,30 @@
 .engine-review-item {
   min-width: 0;
   padding: clamp(16px, 3vw, 22px);
+}
+.engine-attempts {
+  margin: 14px 0 18px;
+  padding: 14px;
+  border: 1px solid rgba(255,255,255,.12);
+  border-radius: 10px;
+  background: rgba(7,26,47,.38);
+}
+.engine-attempts h3 {
+  margin: 0 0 10px;
+  font-size: 15px;
+}
+.engine-attempts > div {
+  display: grid;
+  grid-template-columns: 90px 90px 1fr;
+  gap: 10px;
+  padding: 7px 0;
+  border-top: 1px solid rgba(255,255,255,.08);
+  color: var(--secondary-text);
+  font-size: 13px;
+}
+.engine-attempts strong {
+  color: #fff;
+  text-transform: capitalize;
 }
 
 .engine-review-head {
@@ -693,6 +783,9 @@
   }
 
   .engine-left {
+    position: static;
+    max-height: none;
+    overflow: visible;
     min-height: auto;
     border-right: 0;
     border-bottom: 1px solid rgba(255, 255, 255, 0.10);
@@ -714,6 +807,10 @@
 
   .engine-option-grid {
     grid-template-columns: 1fr;
+  }
+  .engine-attempts > div {
+    grid-template-columns: 1fr;
+    gap: 3px;
   }
 
   .engine-mode-card {

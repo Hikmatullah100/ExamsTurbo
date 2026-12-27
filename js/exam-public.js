@@ -209,50 +209,91 @@
     if (!qs.length) return null;
     const wrap = h("div", { class: "exam-demo-list" });
     qs.forEach((q, qi) => {
-      const name = `examQ-${examId}-${qi}`;
       const result = h("div", { class: "exam-demo-result", role: "status", "aria-live": "polite" });
       const checkBtn = h("button", { type: "button", class: "btn btn-orange btn-sm", disabled: true, text: "Check Answer" });
       const resetBtn = h("button", { type: "button", class: "btn btn-outline-light btn-sm", hidden: true, text: "Try Again" });
-      const labels = [];
-      const inputs = [];
-      const optionsEl = h("div", { class: "exam-demo-options", role: "radiogroup", "aria-label": `Question ${qi + 1} options` });
+      const optionButtons = [];
+      let chosen = -1;
+      const optionsEl = h("div", { class: "exam-demo-options", role: "group", "aria-label": `Question ${qi + 1} options` });
       q.options.forEach((opt, oi) => {
-        const input = h("input", { type: "radio", name, value: String(oi), id: `${name}-${oi}` });
-        const label = h("label", { class: "exam-demo-option", for: `${name}-${oi}` }, [
-          input,
+        const button = h("button", {
+          type: "button",
+          class: "exam-demo-option",
+          "data-option": String(oi),
+          "aria-pressed": "false",
+          "aria-label": `Option ${String.fromCharCode(65 + oi)}: ${opt}`,
+        }, [
           h("span", { class: "exam-demo-letter", text: String.fromCharCode(65 + oi) }),
           h("span", { class: "exam-demo-text", text: opt }),
         ]);
-        input.addEventListener("change", () => { checkBtn.disabled = false; });
-        inputs.push(input);
-        labels.push(label);
-        optionsEl.appendChild(label);
+        button.addEventListener("click", () => {
+          chosen = oi;
+          optionButtons.forEach((item, index) => {
+            item.classList.toggle("is-selected", index === oi);
+            item.setAttribute("aria-pressed", index === oi ? "true" : "false");
+          });
+          checkBtn.disabled = false;
+        });
+        button.addEventListener("keydown", (event) => {
+          const index = event.key.toUpperCase().charCodeAt(0) - 65;
+          if (index >= 0 && index < q.options.length) {
+            event.preventDefault();
+            optionButtons[index]?.click();
+          }
+        });
+        optionButtons.push(button);
+        optionsEl.appendChild(button);
       });
       checkBtn.addEventListener("click", () => {
-        const chosen = inputs.findIndex((i) => i.checked);
         if (chosen < 0) return;
-        inputs.forEach((i) => (i.disabled = true));
-        labels.forEach((l) => l.classList.remove("is-correct", "is-wrong"));
+        optionButtons.forEach((button) => {
+          button.disabled = true;
+          button.classList.remove("is-selected");
+        });
         result.textContent = "";
-        const msg = h("strong");
+        const status = h("span", {
+          class: `exam-demo-status ${chosen === q.correct ? "is-correct" : "is-wrong"}`,
+          text: chosen === q.correct ? "✓ Correct" : "✕ Incorrect",
+        });
+        result.appendChild(status);
         if (q.correct >= 0) {
-          labels[q.correct].classList.add("is-correct");
+          optionButtons[q.correct].classList.add("is-correct");
           if (chosen === q.correct) {
-            msg.textContent = "Correct. ";
+            const answer = h("div", { class: "exam-demo-answer" }, [
+              h("span", { text: "Correct Answer:" }),
+              h("span", { class: "exam-demo-answer-badge is-correct", text: String.fromCharCode(65 + q.correct) }),
+              h("span", { class: "exam-demo-answer-text", text: q.options[q.correct] }),
+            ]);
+            result.appendChild(answer);
           } else {
-            labels[chosen].classList.add("is-wrong");
-            msg.textContent = `Not quite. Correct answer: ${String.fromCharCode(65 + q.correct)}. `;
+            optionButtons[chosen].classList.add("is-wrong");
+            const correctAnswer = h("div", { class: "exam-demo-answer" }, [
+              h("span", { text: "Correct Answer:" }),
+              h("span", { class: "exam-demo-answer-badge is-correct", text: String.fromCharCode(65 + q.correct) }),
+              h("span", { class: "exam-demo-answer-text", text: q.options[q.correct] }),
+            ]);
+            const yourAnswer = h("div", { class: "exam-demo-answer" }, [
+              h("span", { text: "Your Answer:" }),
+              h("span", { class: "exam-demo-answer-badge is-wrong", text: String.fromCharCode(65 + chosen) }),
+              h("span", { class: "exam-demo-answer-text", text: q.options[chosen] }),
+            ]);
+            result.append(correctAnswer, yourAnswer);
           }
         }
-        result.appendChild(msg);
-        if (q.explanation) result.appendChild(document.createTextNode(q.explanation));
+        if (q.explanation) {
+          result.appendChild(h("p", { class: "exam-demo-explanation", text: q.explanation }));
+        }
         result.classList.add("show");
         checkBtn.hidden = true;
         resetBtn.hidden = false;
       });
       resetBtn.addEventListener("click", () => {
-        inputs.forEach((i) => { i.disabled = false; i.checked = false; });
-        labels.forEach((l) => l.classList.remove("is-correct", "is-wrong"));
+        chosen = -1;
+        optionButtons.forEach((button) => {
+          button.disabled = false;
+          button.classList.remove("is-selected", "is-correct", "is-wrong");
+          button.setAttribute("aria-pressed", "false");
+        });
         result.textContent = "";
         result.classList.remove("show");
         checkBtn.hidden = false;

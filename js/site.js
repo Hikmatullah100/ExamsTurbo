@@ -72,4 +72,54 @@
     label.textContent = message;
     bootstrap.Toast.getOrCreateInstance(toast, { delay: 2200 }).show();
   };
+
+  window.addEventListener("pageshow", (event) => {
+    if (event.persisted) {
+      document.body.classList.remove("page-loading");
+    }
+  });
+
+  const prefetched = new Set();
+  const prefetchPage = (href) => {
+    try {
+      const url = new URL(href, window.location.href);
+      if (url.origin !== window.location.origin) return;
+      if (["/admin/", "/engine/", "/login/", "/checkout.html"].some((p) => url.pathname.startsWith(p))) return;
+      if (prefetched.has(url.href)) return;
+      prefetched.add(url.href);
+      const link = document.createElement("link");
+      link.rel = "prefetch";
+      link.href = url.href;
+      document.head.appendChild(link);
+    } catch {}
+  };
+  document.addEventListener("pointerover", (event) => {
+    const anchor = event.target.closest("a[href]");
+    if (anchor) prefetchPage(anchor.href);
+  }, { passive: true });
+  document.addEventListener("touchstart", (event) => {
+    const anchor = event.target.closest("a[href]");
+    if (anchor) prefetchPage(anchor.href);
+  }, { passive: true });
+
+  document.addEventListener("click", (event) => {
+    const card = event.target.closest("[data-package-url]");
+    if (card) window.location.href = card.dataset.packageUrl;
+  });
+  document.addEventListener("keydown", (event) => {
+    const card = event.target.closest("[data-package-url]");
+    if (card && (event.key === "Enter" || event.key === " ")) {
+      event.preventDefault();
+      window.location.href = card.dataset.packageUrl;
+    }
+  });
+
+  import("/js/navbar.js")
+    .then(({ initNavbar }) => {
+      initNavbar();
+      return import("/js/navbar-search.js");
+    })
+    .catch((error) => {
+      console.error("Navbar could not be loaded:", error);
+    });
 })();

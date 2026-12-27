@@ -307,7 +307,7 @@ export function initExamContent({ sb, bucket }) {
 
   const blankItem = {
     faqs: () => ({ q: "", a: "" }),
-    demos: () => ({ question: "", options: Array(OPTION_COUNT).fill(""), correct: 0, explanation: "" }),
+    demos: () => ({ question: "", options: Array(OPTION_COUNT).fill(""), correct: -1, explanation: "" }),
     scenarios: () => ({ title: "", text: "" }),
   };
 
@@ -317,7 +317,7 @@ export function initExamContent({ sb, bucket }) {
     return {
       question: String(d?.question ?? ""),
       options: options.slice(0, OPTION_COUNT),
-      correct: Number.isInteger(d?.correct) ? d.correct : 0,
+      correct: Number.isInteger(d?.correct) ? d.correct : -1,
       explanation: String(d?.explanation ?? ""),
     };
   }
@@ -579,15 +579,30 @@ export function initExamContent({ sb, bucket }) {
   /* ---------------- save ---------------- */
   function collect() {
     const faqs = state.faqs
-      .map((f) => ({ q: f.q.trim(), a: f.a.trim() }))
+      .map((f, index) => ({ q: f.q.trim(), a: f.a.trim(), index: index + 1 }))
       .filter((f) => f.q || f.a);
-    if (faqs.some((f) => !f.q || !f.a)) {
-      throw new Error("Every FAQ needs both a question and an answer.");
+    const faqMissing = faqs.find((f) => !f.q || !f.a);
+    if (faqMissing) {
+      throw new Error(
+        !faqMissing.q
+          ? `FAQ ${faqMissing.index}: Question is required.`
+          : `FAQ ${faqMissing.index}: Answer is required.`,
+      );
     }
 
     const demos = state.demos
-      .map((d) => ({ ...d, question: d.question.trim(), explanation: d.explanation.trim() }))
-      .filter((d) => d.question || d.options.some((o) => o.trim()));
+      .map((d, index) => ({
+        ...d,
+        question: d.question.trim(),
+        explanation: d.explanation.trim(),
+        index: index + 1,
+      }))
+      .filter(
+        (d) =>
+          d.question ||
+          d.explanation ||
+          d.options.some((o) => o.trim()),
+      );
     const demoOut = demos.map((d) => {
       const kept = [];
       let correct = -1;
@@ -597,19 +612,37 @@ export function initExamContent({ sb, bucket }) {
           kept.push(o.trim());
         }
       });
-      if (!d.question || kept.length < 2 || correct < 0) {
+      if (!d.question) {
+        throw new Error(`Demo question ${d.index}: Question text is required.`);
+      }
+      if (d.correct >= 0 && !d.options[d.correct]?.trim()) {
         throw new Error(
-          "Each demo question needs a question, at least two options, and a correct answer that is not empty.",
+          `Demo question ${d.index}: Correct answer option ${String.fromCharCode(65 + d.correct)} is empty.`,
         );
+      }
+      if (kept.length < 2) {
+        throw new Error(`Demo question ${d.index}: At least 2 options are required.`);
+      }
+      if (correct < 0) {
+        throw new Error(`Demo question ${d.index}: Select a correct answer.`);
       }
       return { question: d.question, options: kept, correct, explanation: d.explanation };
     });
 
     const scenarios = state.scenarios
-      .map((s) => ({ title: s.title.trim(), text: s.text.trim() }))
+      .map((s, index) => ({
+        title: s.title.trim(),
+        text: s.text.trim(),
+        index: index + 1,
+      }))
       .filter((s) => s.title || s.text);
-    if (scenarios.some((s) => !s.title || !s.text)) {
-      throw new Error("Every scenario needs both a title and a description.");
+    const scenarioMissing = scenarios.find((s) => !s.title || !s.text);
+    if (scenarioMissing) {
+      throw new Error(
+        !scenarioMissing.title
+          ? `Scenario ${scenarioMissing.index}: Title is required.`
+          : `Scenario ${scenarioMissing.index}: Description is required.`,
+      );
     }
 
     return { faqs, demo_questions: demoOut, scenarios };
@@ -620,9 +653,6 @@ export function initExamContent({ sb, bucket }) {
     feedback("");
     const hasContent =
       editor.textContent.trim().length > 0 || editor.querySelector("img, table");
-    if (status === "published" && !hasContent) {
-      return feedback("Write the article before publishing.");
-    }
     if (
       status === "draft" &&
       existing?.status === "published" &&

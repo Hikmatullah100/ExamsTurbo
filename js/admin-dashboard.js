@@ -29,12 +29,6 @@ async function fetchAll(makeQuery) {
     all.push(...(data || []));
     if (!data || data.length < 1000) return all;
   }
-  if (f.type === "richtext") {
-    out[f.name] = editorHasContent(contentEditor)
-      ? contentEditor.root.innerHTML
-      : null;
-    return;
-  }
 }
 
 function slugify(text) {
@@ -120,7 +114,7 @@ const SECTIONS = [
       { name: "detail_description", label: "Detail description", type: "textarea", rows: 4 },
       { name: "question_count", label: "Question count", type: "text", hint: "For example 120+ Questions." },
       { name: "price", label: "Price ($)", type: "number", required: true, min: 0 },
-      { name: "engine_enabled", label: "Enable Test Engine", type: "checkbox", default: false },
+      { name: "engine_enabled", label: "Enable Test Engine", type: "checkbox", default: true },
       { name: "simulator_price", label: "Simulator price ($)", type: "number", min: 0, hint: "Optional. Leave empty to use the configured default of $60." },
       { name: "bundle_price", label: "Bundle price ($)", type: "number", min: 0, hint: "Optional. Leave empty to use the configured default of $65." },
       { name: "sale_price", label: "Discount price ($)", type: "number", min: 0, hint: "Optional. Must be lower than the Price. The website shows the old price crossed out and charges this price. Leave empty for no discount." },
@@ -147,7 +141,7 @@ const SECTIONS = [
     quick: toggle("is_approved", "Approve", "Unapprove"),
     fields: [
       { name: "title", label: "Title", type: "text", required: true, max: 120 },
-      { name: "topic", label: "Topic", type: "select", options: TOPICS, required: true },
+      { name: "topic", label: "Topic", type: "select", options: TOPICS },
       { name: "details", label: "Details", type: "textarea", rows: 5, required: true },
       { name: "is_approved", label: "Approved (visible to everyone)", type: "checkbox" },
     ],
@@ -178,9 +172,9 @@ const SECTIONS = [
     fields: [
       { name: "title", label: "Title", type: "text", required: true },
       { name: "slug", label: "Slug (URL part)", type: "text", required: true, hint: "Lowercase letters with dashes, e.g. cloud-basics. Generated from the title." },
-      { name: "excerpt", label: "Excerpt (short line on the card)", type: "textarea", rows: 2, required: true },
-      { name: "content", label: "Content", type: "richtext", required: true, hint: "Format the article with the toolbar. Images must be uploaded or use an HTTPS URL." },
-      { name: "category", label: "Category", type: "text", required: true, hint: "For example Cloud Computing. The filter pills are built from this." },
+      { name: "excerpt", label: "Excerpt (short line on the card)", type: "textarea", rows: 2 },
+      { name: "content", label: "Content", type: "richtext", hint: "Format the article with the toolbar. Images must be uploaded or use an HTTPS URL." },
+      { name: "category", label: "Category", type: "text", hint: "For example Cloud Computing. The filter pills are built from this." },
       { name: "cover_image", label: "Cover image", type: "image", folder: "blog" },
       { name: "author", label: "Author", type: "text", hint: "If empty, ExamsTurbo Team is used." },
       { name: "is_featured", label: "Featured", type: "checkbox" },
@@ -223,7 +217,7 @@ const SECTIONS = [
     quick: toggle("is_active", "Enable", "Disable"),
     fields: [
       { name: "message", label: "Message", type: "text", required: true, max: 200 },
-      { name: "kind", label: "Kind (color)", type: "select", options: KINDS, required: true },
+      { name: "kind", label: "Kind (color)", type: "select", options: KINDS },
       { name: "link_text", label: "Link text", type: "text", hint: "For example Shop Now (optional)." },
       { name: "link_url", label: "Link URL", type: "text", hint: "For example vendors.html or https://..." },
       { name: "sort_order", label: "Order (lower number first)", type: "number", omitEmpty: true },
@@ -263,6 +257,7 @@ let currentUserId = null;
 let section = SECTIONS[0];
 let rows = [];
 let editing = null;
+let formDirtyFields = new Set();
 let optionCache = {};
 let tablePage = 0;
 const TABLE_PAGE_SIZE = 100;
@@ -1019,12 +1014,14 @@ const formatDate = (date) => `${date.getDate()} ${MONTH_NAMES[date.getMonth()]} 
 $("recordForm").addEventListener("change", (event) => {
   const picker = event.target.closest("[data-date-for]");
   if (!picker || !picker.value) return;
+  formDirtyFields.add(picker.dataset.dateFor);
   const [year, month, day] = picker.value.split("-").map(Number);
   $(`f_${picker.dataset.dateFor}`).value = `${day} ${MONTH_NAMES[month - 1]} ${year}`;
 });
 $("recordForm").addEventListener("click", (event) => {
   const button = event.target.closest("[data-today-for]");
   if (!button) return;
+  formDirtyFields.add(button.dataset.todayFor);
   $(`f_${button.dataset.todayFor}`).value = formatDate(new Date());
 });
 
@@ -1093,6 +1090,7 @@ function fieldHTML(f, value, ctx) {
 
 async function openForm(row) {
   editing = row;
+  formDirtyFields = new Set();
   const opts = {};
   try {
     for (const f of section.fields) {
@@ -1288,6 +1286,7 @@ function initBlogEditor(value) {
 
   plainTextToEditor(value);
   contentEditor.on("text-change", () => {
+    formDirtyFields.add("content");
     $("f_content").value = contentEditor.root.innerHTML;
   });
   $("f_content").value = contentEditor.root.innerHTML;
@@ -1312,6 +1311,23 @@ $("formBody").addEventListener("change", async (event) => {
     cacheControl: "3600",
     upsert: false,
   });
+
+  function markFormFieldDirty(event) {
+    const upload = event.target.closest("[data-upload-for]");
+    if (upload) {
+      formDirtyFields.add(upload.dataset.uploadFor);
+      return;
+    }
+    const date = event.target.closest("[data-date-for]");
+    if (date) {
+      formDirtyFields.add(date.dataset.dateFor);
+      return;
+    }
+    const field = event.target.closest("[id^='f_']");
+    if (field) formDirtyFields.add(field.id.slice(2));
+  }
+  $("formBody").addEventListener("input", markFormFieldDirty);
+  $("formBody").addEventListener("change", markFormFieldDirty);
   if (error) {
     console.error("Upload failed:", error);
     status.textContent = `Upload failed: ${error.message}`;
@@ -1328,8 +1344,15 @@ $("formBody").addEventListener("change", async (event) => {
 function collect() {
   const out = {};
   section.fields.forEach((f) => {
+    if (editing && !formDirtyFields.has(f.name)) return;
     const el = $(`f_${f.name}`);
     if (!el || el.disabled) return;
+    if (f.type === "richtext") {
+      out[f.name] = editorHasContent(contentEditor)
+        ? contentEditor.root.innerHTML
+        : null;
+      return;
+    }
     if (f.type === "checkbox") {
       out[f.name] = el.checked;
       return;
@@ -1373,12 +1396,6 @@ $("recordForm").addEventListener("submit", async (event) => {
       }
     }
     const payload = collect();
-    if (
-      section.key === "blog_posts" &&
-      (!payload.content || !editorHasContent(contentEditor))
-    ) {
-      throw new Error("Content is required.");
-    }
     if (
       section.key === "blog_posts" &&
       contentEditor.root.querySelector('img[src^="data:"]')

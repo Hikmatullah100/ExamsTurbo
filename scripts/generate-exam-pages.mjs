@@ -124,6 +124,16 @@ function assetUrl(value, fallback) {
   return `/${url.replace(/^(?:\.\.\/|\.\/)+/, "")}`;
 }
 
+function coverAssetUrl(value) {
+  const fallback = "/assets/exam-covers/aace-psp.webp";
+  const url = assetUrl(value, fallback);
+  if (!url || /^(?:https?:|\/\/)/i.test(url)) return url;
+  if (/aace-psp\.(?:jpeg|jpg)$/i.test(url)) {
+    return "/assets/exam-covers/aace-psp.webp";
+  }
+  return url;
+}
+
 function absoluteUrl(value) {
   return new URL(value, baseUrl).href;
 }
@@ -213,15 +223,15 @@ function normalizeExam(row, vendorsById) {
         "2026",
     ),
     price,
-    engineEnabled: row.engine_enabled === true,
+    engineEnabled: row.engine_enabled !== false,
     simulatorPrice: row.simulator_price,
     bundlePrice: row.bundle_price,
     originalPrice,
     accessType: String(row.access_type || "Instant Access"),
     formats: row.formats || [],
-    coverImage: assetUrl(
+    coverImage: coverAssetUrl(
       row.cover_image,
-      "/assets/exam-covers/aace-psp.jpeg",
+      "/assets/exam-covers/aace-psp.webp",
     ),
     benefits: article.benefits,
     article,
@@ -303,11 +313,14 @@ ${keywords}
     <link rel="apple-touch-icon" href="/assets/images/exams-turbo-icon.png" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link rel="preconnect" href="https://zfmjphrmmomqetwybnvf.supabase.co" crossorigin />
+    <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
+    <link rel="preconnect" href="https://cdnjs.cloudflare.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Anton&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet" />
     <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" rel="stylesheet" />
     <link rel="stylesheet" href="/css/style.css?v=20261226-0029" />
-    <link rel="stylesheet" href="/css/exam-content.css" />
+    <link rel="stylesheet" href="/css/exam-content.css?v=20261227-0723" />
     <link rel="stylesheet" href="/css/exam-page.css?v=20261226-0029" />
     ${isTemplate ? "" : `<script type="application/ld+json">${jsonForHtml({
       "@context": "https://schema.org",
@@ -327,22 +340,7 @@ ${keywords}
         <span class="promo-code">USE CODE <strong>WELCOME25</strong></span>
       </div>
     </div>
-    <header class="site-header">
-      <nav class="navbar navbar-expand-xl container">
-        <a class="navbar-brand brand" href="/" aria-label="ExamsTurbo home">
-          <span class="brand-mark"><img src="/assets/images/exams-turbo-icon.png" alt="" aria-hidden="true"></span>
-          <span><span class="brand-exams">EXAMS</span><span class="brand-turbo">TURBO</span></span>
-        </a>
-        <div class="nav-actions">
-          <a class="nav-link" href="/">Home</a>
-          <a class="nav-link" href="/vendors/">Vendors</a>
-          <button class="cart-button" id="openCart" aria-label="Open shopping cart">
-            <i class="fa-solid fa-cart-shopping"></i><span class="cart-label">Cart</span>
-            <span class="cart-count" id="cartCount">0</span>
-          </button>
-        </div>
-      </nav>
-    </header>
+    <header class="site-header" id="sharedNavbar"></header>
     <main class="container exam-page-content">
       <nav class="exam-breadcrumb" aria-label="Breadcrumb">
         <ol>
@@ -355,7 +353,7 @@ ${keywords}
       <section class="vendor-exam-detail" aria-labelledby="vendorExamDetailTitle">
         <div class="vendor-exam-detail-grid">
           <div class="vendor-exam-cover-panel">
-            <img id="vendorExamCover" class="vendor-exam-cover" src="${escapeHtml(exam.coverImage)}" alt="${escapeHtml(`${exam.vendor} ${exam.examCode} exam preparation study guide cover`)}" />
+            <img id="vendorExamCover" class="vendor-exam-cover" src="${escapeHtml(exam.coverImage)}" alt="${escapeHtml(`${exam.vendor} ${exam.examCode} exam preparation study guide cover`)}" width="1024" height="1024" decoding="async" fetchpriority="high" />
             <button class="btn btn-outline-light btn-sm w-100" id="previewExamCover" type="button">Look Inside (Preview)</button>
             <button class="btn btn-outline-light btn-sm w-100" id="demoQuestionsButton" type="button" hidden>Demo Questions</button>
           </div>
@@ -421,15 +419,15 @@ ${keywords}
         <div class="toast-body"><i class="fa-solid fa-circle-check"></i><span id="toastMessage">Added to cart</span></div>
       </div>
     </div>
-    <script>window.dataReady = new Promise((resolve) => { window.__resolveData = resolve; setTimeout(resolve, 4000); });</script>
+    <script>window.dataReady = Promise.resolve();</script>
     <script>window.EXAM_PAGE_DATA = ${jsonForHtml(isTemplate ? null : pageData)};</script>
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
     <script src="/js/exam-routes.js"></script>
     <script src="/js/exam-article.js"></script>
-    <script src="/js/cart.js"></script>
-    <script src="/js/exam-public.js"></script>
-    <script src="/js/site.js"></script>
-    <script type="module" src="/js/exam-page.js?v=20261226-0029"></script>
+    <script defer src="/js/cart.js"></script>
+    <script defer src="/js/exam-public.js?v=20261227-0723"></script>
+    <script defer src="/js/site.js"></script>
+    <script type="module" src="/js/exam-page.js?v=20261227-0646"></script>
   </body>
 </html>`;
 }

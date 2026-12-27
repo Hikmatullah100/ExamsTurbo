@@ -6,14 +6,83 @@
 //  2) The shared template (exam-template.html, served by 404.html for exams that have no generated page yet).
 //     The exam is found from the address in the browser and the whole page is filled from the database.
 // data-loader.js has a top-level await, so when the code below runs window.EXAMS / window.EXAM_CONTENT are ready.
-import "./data-loader.js";
+import { supabaseClient as sb } from "./supabase.js";
 
-(() => {
+window.supabaseClient = sb;
+
+(async () => {
   const status = document.getElementById("vendorExamActionStatus");
   const baked =
     window.EXAM_PAGE_DATA && window.EXAM_PAGE_DATA.exam
       ? window.EXAM_PAGE_DATA
       : null;
+
+  async function loadTemplateExam() {
+    const requested = new URLSearchParams(window.location.search).get("exam");
+    if (!requested) return;
+    let result = await sb
+      .from("exams")
+      .select(
+        "id,slug,name,exam_code,vendor_id,short_description,detail_description,question_count,updated_year,price,sale_price,simulator_price,bundle_price,engine_enabled,access_type,cover_image,formats",
+      )
+      .or(`id.eq.${requested},slug.eq.${requested}`)
+      .maybeSingle();
+    if (result.error || !result.data) return;
+    const row = result.data;
+    const vendorResult = sb
+      .from("vendors")
+      .select("id,name")
+      .eq("id", row.vendor_id)
+      .maybeSingle();
+    const contentResult = sb
+      .from("exam_content")
+      .select(
+        "exam_id,meta_title,meta_description,meta_keywords,faqs,demo_questions,scenarios,article_html",
+      )
+      .eq("exam_id", row.id)
+      .eq("status", "published")
+      .maybeSingle();
+    const [vendorResponse, contentResponse] = await Promise.all([
+      vendorResult,
+      contentResult,
+    ]);
+    const vendor = vendorResponse.data;
+    if (contentResponse.data) {
+      window.EXAM_CONTENT = {
+        ...(window.EXAM_CONTENT || {}),
+        [row.id]: contentResponse.data,
+      };
+    }
+    const normalPrice = Number(row.price);
+    const sale = Number(row.sale_price);
+    const onSale = sale > 0 && sale < normalPrice;
+    window.VENDORS = [{ id: row.vendor_id, name: vendor?.name || row.vendor_id }];
+    window.EXAMS = [{
+      id: row.id,
+      slug: row.slug || row.id,
+      sourceSlug: row.slug || row.id,
+      vendorId: row.vendor_id,
+      vendor: vendor?.name || row.vendor_id,
+      examCode: row.exam_code || "",
+      examTitle: row.name,
+      shortDescription: row.short_description || "",
+      detailDescription: row.detail_description || row.short_description || "",
+      questionCount: row.question_count || "",
+      updatedYear: row.updated_year || "2026",
+      price: onSale ? sale : normalPrice,
+      originalPrice: onSale ? normalPrice : null,
+      engineEnabled: row.engine_enabled !== false,
+      simulatorPrice: row.simulator_price,
+      bundlePrice: row.bundle_price,
+      formats: row.formats || [],
+      accessType: row.access_type || "Instant Access",
+      coverImage: row.cover_image || "/assets/exam-covers/aace-psp.jpeg",
+      benefits: [],
+      article: null,
+    }];
+  }
+
+  if (!baked) await loadTemplateExam();
 
   const $ = (selector) => document.querySelector(selector);
   const setText = (selector, value) => {
@@ -106,16 +175,17 @@ import "./data-loader.js";
       vendorLink.href = `/vendors/?vendor=${encodeURIComponent(exam.vendorId)}#vendors`;
     }
     setText("#vendorExamDetailTitle", exam.examTitle);
-    const fileFormat = Array.isArray(exam.formats)
-      ? (exam.formats.filter((value) => typeof value === "string" && value.trim()).join(", ") || "PDF")
-      : "PDF";
+    const questionCount = Number(exam.questionCount);
+    const questionMetric = Number.isFinite(questionCount) && questionCount > 0
+      ? `${questionCount}+ With Detailed Explanations`
+      : "";
     const metricItems = [
       ["Exam Code", exam.examCode],
       ["Vendor", exam.vendor],
-      ["File Format", fileFormat],
+      ["File Format", "PDF + Exam Simulator"],
       ["Content Update", exam.updatedYear],
-      ["Questions", exam.questionCount],
-      ["Product Type", "Digital Practice Material"],
+      ["Questions", questionMetric],
+      ["Product Type", "Exam Prep Material & Practice Simulator"],
       ["Access", exam.accessType],
     ].filter(([, value]) => String(value || "").trim());
     const metrics = document.getElementById("vendorExamMetrics");
@@ -226,6 +296,7 @@ import "./data-loader.js";
   }
 
   let selectedProduct = "pdf";
+  let simulatorPurchaseAvailable = false;
 
   function getSelectedProductData() {
     const prices = window.__examPrices || {};
@@ -241,6 +312,10 @@ import "./data-loader.js";
   function addToCart(openCart) {
     if (selectedProduct === "engine" && current.engineEnabled !== true) return;
     if (selectedProduct === "bundle" && current.engineEnabled !== true) return;
+    if (
+      (selectedProduct === "engine" || selectedProduct === "bundle") &&
+      !simulatorPurchaseAvailable
+    ) return;
     if (!window.CertiCart?.add) {
       status.textContent =
         "Cart integration is unavailable. The item was not added.";
@@ -282,33 +357,11 @@ import "./data-loader.js";
   }
 
   function openInlineEngine() {
-    let overlay = document.getElementById("engineInlineOverlay");
-    if (!overlay) {
-      overlay = document.createElement("div");
-      overlay.id = "engineInlineOverlay";
-      overlay.className = "engine-inline-overlay";
-      overlay.innerHTML = `
-        <div class="engine-inline-dialog" role="dialog" aria-modal="true" aria-label="Test Engine">
-          <button type="button" class="engine-inline-close" id="engineInlineClose" aria-label="Close Test Engine">
-            <i class="fa-solid fa-xmark"></i> Close
-          </button>
-          <iframe id="engineInlineFrame" title="ExamsTurbo Test Engine"></iframe>
-        </div>`;
-      document.body.appendChild(overlay);
-    }
-    document.getElementById("engineInlineFrame").src =
-      `/engine/?exam=${encodeURIComponent(current.id)}&embed=1&demo=1&v=20261226-0029`;
-    overlay.classList.add("open");
-    document.body.style.overflow = "hidden";
-    overlay.addEventListener("mousedown", (event) => {
-      if (event.target === overlay) closeInlineEngine();
-    });
-    document.addEventListener("keydown", function closeOnEscape(event) {
-      if (event.key === "Escape" && overlay.classList.contains("open")) {
-        closeInlineEngine();
-        document.removeEventListener("keydown", closeOnEscape);
-      }
-    });
+    window.open(
+      `/engine/?exam=${encodeURIComponent(current.id)}&demo=1&v=20261226-0029`,
+      "_blank",
+      "noopener",
+    );
   }
 
   function closeInlineEngine() {
@@ -317,21 +370,6 @@ import "./data-loader.js";
     overlay.classList.remove("open");
     document.getElementById("engineInlineFrame").src = "about:blank";
     document.body.style.overflow = "";
-  }
-
-  async function hasActiveDemoQuestions() {
-    if (!window.supabaseClient) {
-      throw new Error("Supabase is unavailable.");
-    }
-    const { data, error } = await window.supabaseClient
-      .from("engine_questions")
-      .select("id")
-      .eq("exam_id", current.id)
-      .eq("is_demo", true)
-      .eq("is_active", true)
-      .limit(1);
-    if (error) throw error;
-    return Array.isArray(data) && data.length > 0;
   }
 
   async function renderProductOptions() {
@@ -351,18 +389,14 @@ import "./data-loader.js";
       : Number(current.bundlePrice);
     const pdfPrice = Number(current.price);
     const saving = pdfPrice + examEnginePrice - examBundlePrice;
-    const questionCount = current.questionCount || "Not specified";
+    const questionCountNumber = Number(current.questionCount);
+    const questionCountText =
+      Number.isFinite(questionCountNumber) && questionCountNumber > 0
+        ? `${questionCountNumber} Practice Questions`
+        : "Practice Questions";
     const access = current.accessType || "Instant Access";
     const engineAvailable = current.engineEnabled === true;
-    let demoAvailable = false;
-    if (engineAvailable) {
-      try {
-        demoAvailable = await hasActiveDemoQuestions();
-      } catch (error) {
-        status.textContent =
-          `Simulator demo could not be checked: ${error.message}`;
-      }
-    }
+    simulatorPurchaseAvailable = engineAvailable;
 
     const detail = document.querySelector(".vendor-exam-detail");
     if (!detail) return;
@@ -373,7 +407,7 @@ import "./data-loader.js";
       const support = detail.querySelector(".exam-support-sections");
       detail.insertBefore(options, support);
     }
-    options.hidden = false;
+    options.hidden = !engineAvailable;
     options.className = "exam-product-options";
     options.innerHTML = `
       <div class="exam-product-grid">
@@ -381,30 +415,45 @@ import "./data-loader.js";
           <div class="exam-product-icon"><i class="fa-solid fa-file-pdf"></i></div>
           <h3>PDF Study Guide</h3>
           <div class="exam-product-price">${esc(money(pdfPrice))}<small>Instant Access</small></div>
-          <ul><li>${esc(questionCount)} questions</li><li>Digital study guide</li></ul>
+          <ul>
+            <li>${esc(questionCountText)}</li>
+            <li>Detailed Answer Explanations</li>
+            <li>Downloadable PDF Guide</li>
+            <li>Instant Digital Access</li>
+          </ul>
           <button type="button" class="btn btn-orange" data-card-buy="pdf">Buy Now</button>
         </article>
         <article class="exam-product-card exam-product-popular" id="simulatorProductCard" data-product="engine" tabindex="0" role="button" aria-label="Select Exam Simulator">
           <div class="exam-product-icon"><i class="fa-solid fa-gauge-high"></i></div>
           <h3>Exam Simulator</h3>
           <div class="exam-product-price">${esc(money(examEnginePrice))}<small>3 months access</small></div>
-          <ul><li>Rapid, Practice and Exam modes</li></ul>
-          ${demoAvailable
+          <ul>
+            <li>3 Months Unlimited Access</li>
+            <li>Rapid, Practice &amp; Exam Modes</li>
+            <li>Realistic Exam Experience</li>
+            <li>Track Your Performance</li>
+          </ul>
+          ${engineAvailable
             ? '<button type="button" class="btn btn-outline-light" data-card-demo><i class="fa-solid fa-play me-1"></i>Try Demo</button>'
-            : '<button type="button" class="btn btn-secondary" disabled>Simulator Coming Soon</button>'}
+            : ""}
           ${engineAvailable
             ? '<button type="button" class="btn btn-orange" data-card-buy="engine">Buy Now</button>'
-            : '<button type="button" class="btn btn-secondary" disabled>Coming Soon</button>'}
+            : ""}
         </article>
         <article class="exam-product-card" id="bundleProductCard" data-product="bundle" tabindex="0" role="button" aria-label="Select PDF and Exam Simulator bundle">
           <div class="exam-product-icon"><i class="fa-solid fa-layer-group"></i></div>
           <h3>PDF + Exam Simulator</h3>
           <div class="exam-product-price">${esc(money(examBundlePrice))}<small>Bundle · 3 months access</small></div>
           ${saving > 0 ? `<p class="exam-product-saving">Save ${esc(money(saving))}</p>` : ""}
-          <ul><li>PDF guide + full simulator</li></ul>
+          <ul>
+            <li>Complete PDF Study Guide</li>
+            <li>Full Exam Simulator Access</li>
+            <li>3 Months Simulator Access</li>
+            <li>Practice Anytime, Anywhere</li>
+          </ul>
           ${engineAvailable
             ? '<button type="button" class="btn btn-orange" data-card-buy="bundle">Buy Now</button>'
-            : '<button type="button" class="btn btn-secondary" disabled>Coming Soon</button>'}
+            : ""}
         </article>
       </div>
     `;
@@ -419,16 +468,16 @@ import "./data-loader.js";
           <span class="exam-option-copy"><strong>PDF Study Guide</strong><small>Instant access</small></span>
           <strong class="exam-option-price">${esc(money(pdfPrice))}</strong>
         </label>
-        <label class="exam-option${engineAvailable ? "" : " disabled"}">
-          <input type="radio" name="examOption" value="engine"${engineAvailable ? "" : " disabled"} />
+        ${engineAvailable ? `<label class="exam-option">
+          <input type="radio" name="examOption" value="engine" />
           <span class="exam-option-copy"><strong>Exam Simulator</strong><small>3 months access</small></span>
           <strong class="exam-option-price">${esc(money(examEnginePrice))}</strong>
-        </label>
-        <label class="exam-option${engineAvailable ? "" : " disabled"}">
-          <input type="radio" name="examOption" value="bundle"${engineAvailable ? "" : " disabled"} />
+        </label>` : ""}
+        ${engineAvailable ? `<label class="exam-option">
+          <input type="radio" name="examOption" value="bundle" />
           <span class="exam-option-copy"><strong>PDF + Simulator</strong>${saving > 0 ? `<small>Save ${esc(money(saving))}</small>` : ""}</span>
           <strong class="exam-option-price">${esc(money(examBundlePrice))}</strong>
-        </label>
+        </label>` : ""}
       `;
     }
 
@@ -436,11 +485,10 @@ import "./data-loader.js";
 
     const demoButton = document.getElementById("examDemoButton");
     if (demoButton) {
-      demoButton.disabled = !demoAvailable;
-      demoButton.textContent = demoAvailable
-        ? "Exam Simulator"
-        : "Simulator Coming Soon";
-      if (demoAvailable) demoButton.addEventListener("click", openInlineEngine);
+      demoButton.hidden = !engineAvailable;
+      demoButton.disabled = !engineAvailable;
+      demoButton.textContent = "Exam Simulator";
+      if (engineAvailable) demoButton.addEventListener("click", openInlineEngine);
     }
 
     function selectProduct(product) {
@@ -452,16 +500,12 @@ import "./data-loader.js";
       if (radio && !radio.disabled) radio.checked = true;
       const productData = getSelectedProductData();
       if (buyButton) {
-        buyButton.disabled = !engineAvailable && product !== "pdf";
-        buyButton.textContent = buyButton.disabled
-          ? "Coming Soon"
-          : `Buy Now for ${money(productData.price)}`;
+        buyButton.disabled = false;
+        buyButton.textContent = `Buy Now for ${money(productData.price)}`;
       }
       if (addButton) {
-        addButton.disabled = !engineAvailable && product !== "pdf";
-        addButton.innerHTML = addButton.disabled
-          ? "Coming Soon"
-          : '<i class="fa-solid fa-cart-plus me-2"></i>Add to Cart';
+        addButton.disabled = false;
+        addButton.innerHTML = '<i class="fa-solid fa-cart-plus me-2"></i>Add to Cart';
       }
     }
 
@@ -529,5 +573,47 @@ import "./data-loader.js";
 
   if (!(baked && list && !fresh)) {
     window.dispatchEvent(new CustomEvent("exam:detail", { detail: current }));
+  }
+
+  if (baked) {
+    Promise.all([
+      sb
+        .from("exams")
+        .select(
+          "id,name,exam_code,price,sale_price,simulator_price,bundle_price,engine_enabled,question_count,updated_year,access_type,cover_image,formats",
+        )
+        .eq("id", current.id)
+        .maybeSingle(),
+      sb
+        .from("vendors")
+        .select("id,name")
+        .eq("id", current.vendorId)
+        .maybeSingle(),
+    ])
+      .then(([examResult, vendorResult]) => {
+        const row = examResult.data;
+        if (!row || examResult.error) return;
+        const normalPrice = Number(row.price);
+        const sale = Number(row.sale_price);
+        const onSale = sale > 0 && sale < normalPrice;
+        current.examTitle = row.name || current.examTitle;
+        current.examCode = row.exam_code || current.examCode;
+        current.price = onSale ? sale : normalPrice;
+        current.originalPrice = onSale ? normalPrice : null;
+        current.simulatorPrice = row.simulator_price;
+        current.bundlePrice = row.bundle_price;
+        current.engineEnabled = row.engine_enabled !== false;
+        current.questionCount = row.question_count || current.questionCount;
+        current.updatedYear = row.updated_year || current.updatedYear;
+        current.accessType = row.access_type || current.accessType;
+        current.coverImage = row.cover_image || current.coverImage;
+        current.formats = row.formats || current.formats;
+        current.vendor = vendorResult.data?.name || current.vendor;
+        applyExam(current, false);
+        renderProductOptions();
+      })
+      .catch((error) =>
+        console.warn("Exam background refresh failed:", error),
+      );
   }
 })();
