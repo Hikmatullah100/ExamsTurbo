@@ -21,13 +21,18 @@ function examHref(row) {
   const exam = {
     id: row.id,
     slug: row.slug || row.id,
+    sourceSlug: row.slug || row.id,
     vendorId: row.vendor_id,
+    examCode: row.exam_code || "",
+    examTitle: row.name || "",
   };
-  const vendors = [{ id: row.vendor_id, slug: row.vendor_id }];
+  const vendor = { id: row.vendor_id, slug: row.vendor_id };
+  const vendors = [vendor];
+  const canonicalSlug = window.ExamRoutes?.examSlug(exam, vendor);
   return (
     window.ExamRoutes?.localPagePath(exam) ||
     window.ExamRoutes?.pagePath(exam, vendors) ||
-    `/vendors/${encodeURIComponent(row.vendor_id)}/${encodeURIComponent(row.slug || row.id)}/`
+    `/vendors/${encodeURIComponent(row.vendor_id)}/${encodeURIComponent(canonicalSlug || row.slug || row.id)}/`
   );
 }
 

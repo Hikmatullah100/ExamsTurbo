@@ -16,13 +16,18 @@ if (grid) {
     const exam = {
       id: row.exam_id,
       slug: row.exam_slug,
+      sourceSlug: row.exam_slug,
       vendorId: row.vendor_id,
+      examCode: row.exam_code || "",
+      examTitle: row.exam_name || "",
     };
-    const vendors = [{ id: row.vendor_id, slug: row.vendor_slug }];
+    const vendor = { id: row.vendor_id, slug: row.vendor_slug };
+    const vendors = [vendor];
+    const canonicalSlug = window.ExamRoutes?.examSlug(exam, vendor);
     return (
       window.ExamRoutes?.localPagePath(exam) ||
       window.ExamRoutes?.pagePath(exam, vendors) ||
-      `/vendors/${encodeURIComponent(row.vendor_slug)}/${encodeURIComponent(row.exam_slug)}/`
+      `/vendors/${encodeURIComponent(row.vendor_slug)}/${encodeURIComponent(canonicalSlug || row.exam_slug)}/`
     );
   }
 

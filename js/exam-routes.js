@@ -95,7 +95,12 @@
       id: exam?.vendorId,
     };
     const vendorPart = vendorSlug(vendor);
-    const examPart = slugify(exam?.slug) || examSlug(exam, vendor);
+    const suppliedSlug = slugify(exam?.slug);
+    const sourceSlug = slugify(exam?.sourceSlug);
+    const examPart =
+      suppliedSlug && sourceSlug && suppliedSlug !== sourceSlug
+        ? suppliedSlug
+        : examSlug(exam, vendor);
     return vendorPart && examPart
       ? `/vendors/${vendorPart}/${examPart}/`
       : "";

@@ -811,6 +811,12 @@
             coverImage: row.cover_image || defaultExamCover,
           };
         });
+        if (window.ExamRoutes) {
+          vendorLibraryExams = window.ExamRoutes.assignExamSlugs(
+            vendorLibraryExams,
+            vendors,
+          );
+        }
         activeVendorLibraryExams = vendorLibraryExams;
         vendorExamLoadState = "success";
         const requestedExam = vendorLibraryExams.find(
