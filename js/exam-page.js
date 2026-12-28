@@ -174,7 +174,10 @@ window.supabaseClient = sb;
       vendorLink.textContent = exam.vendor;
       vendorLink.href = `/vendors/?vendor=${encodeURIComponent(exam.vendorId)}#vendors`;
     }
-    setText("#vendorExamDetailTitle", exam.examTitle);
+    setText(
+      "#vendorExamDetailTitle",
+      exam.examCode ? `${exam.examCode} Dumps 2027` : exam.examTitle,
+    );
     const questionCount = Number(exam.questionCount);
     const questionMetric = Number.isFinite(questionCount) && questionCount > 0
       ? `${questionCount}+ With Detailed Explanations`
@@ -182,21 +185,21 @@ window.supabaseClient = sb;
     const metricItems = [
       ["Exam Code", exam.examCode],
       ["Vendor", exam.vendor],
-      ["File Format", "PDF + Exam Simulator"],
+      ["Exam Name", exam.examTitle],
       ["Content Update", exam.updatedYear],
       ["Questions", questionMetric],
       ["Product Type", "Exam Prep Material & Practice Simulator"],
-      ["Access", exam.accessType],
+      ["File Format", "PDF + Exam Simulator"],
     ].filter(([, value]) => String(value || "").trim());
     const metrics = document.getElementById("vendorExamMetrics");
     if (metrics) {
-      metrics.innerHTML = metricItems.map(([label, value], index) => {
+      metrics.innerHTML = metricItems.map(([label, value]) => {
         const safeValue = esc(value);
-        const fullWidth = index === 0 ? " exam-info-full" : "";
         const vendorValue = label === "Vendor"
           ? `<a href="/vendors/?vendor=${encodeURIComponent(exam.vendorId)}#vendors">${safeValue}</a>`
           : safeValue;
-        return `<div class="${fullWidth ? "exam-info-full" : ""}"><span>${esc(label)}</span><strong>${vendorValue}</strong></div>`;
+        const fullWidth = label === "Exam Code" ? ' class="exam-info-full"' : "";
+        return `<div${fullWidth}><span>${esc(label)}</span><strong>${vendorValue}</strong></div>`;
       }).join("");
     }
     setText(".vendor-exam-description", exam.detailDescription || "");
@@ -213,8 +216,6 @@ window.supabaseClient = sb;
     const price = $(".vendor-exam-price");
     if (price) price.innerHTML = priceMarkup(exam);
     setText("#buyExamNow", `Buy Now for ${money(exam.price)}`);
-    setText(".vendor-exam-access span", exam.accessType || "Instant Access");
-
     const cover = document.getElementById("vendorExamCover");
     if (cover && exam.coverImage) {
       cover.src = exam.coverImage;

@@ -359,7 +359,7 @@ ${keywords}
           </div>
           <div class="vendor-exam-information">
             <div class="section-kicker"><a id="vendorExamVendorLink" href="/vendors/?vendor=${encodeURIComponent(exam.vendorId)}#vendors">${escapeHtml(exam.vendor)}</a></div>
-            <h1 id="vendorExamDetailTitle">${escapeHtml(exam.examTitle)}</h1>
+            <h1 id="vendorExamDetailTitle">${escapeHtml(exam.examCode ? `${exam.examCode} Dumps 2027` : exam.examTitle)}</h1>
             <div class="vendor-exam-metrics" id="vendorExamMetrics"></div>
             <p class="vendor-exam-description">${escapeHtml(exam.detailDescription)}</p>
           </div>

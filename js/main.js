@@ -179,6 +179,19 @@
     if (sort.value === "za") list.reverse();
     return list;
   }
+  function fitVendorLogoFallback(text) {
+    const longestWord = String(text || "")
+      .trim()
+      .split(/\s+/)
+      .reduce((longest, word) => (word.length > longest.length ? word : longest), "");
+    const canvas = document.createElement("canvas");
+    const context = canvas.getContext("2d");
+    if (!context || !longestWord) return 14;
+    const fontFamily = getComputedStyle(document.body).fontFamily;
+    context.font = `800 14px ${fontFamily}`;
+    const wordWidth = context.measureText(longestWord).width;
+    return wordWidth > 74 ? (14 * 74) / wordWidth : 14;
+  }
   function renderVendors() {
     const list = getFiltered();
     const visible = list.slice(0, visibleVendorCount);
@@ -192,9 +205,11 @@
           : `Showing vendors starting with ${activeLetter}`;
     grid.innerHTML = visible
       .map((vendor) => {
+        const fallbackText = vendor.logoText || vendor.name;
+        const fallbackFontSize = fitVendorLogoFallback(fallbackText);
         const logo = vendor.logoUrl
-          ? `<img src="${escapeHTML(vendor.logoUrl)}" alt="${escapeHTML(vendor.name)} logo" width="84" height="84" loading="lazy" decoding="async" onerror="this.hidden=true;this.nextElementSibling.hidden=false"><span class="vendor-logo-fallback" hidden>${escapeHTML(vendor.logoText || vendor.name)}</span>`
-          : `<span class="vendor-logo-fallback">${escapeHTML(vendor.logoText || vendor.name)}</span>`;
+          ? `<img src="${escapeHTML(vendor.logoUrl)}" alt="${escapeHTML(vendor.name)} logo" width="84" height="84" loading="lazy" decoding="async" onerror="this.hidden=true;this.nextElementSibling.hidden=false"><span class="vendor-logo-fallback" style="font-size:${fallbackFontSize}px" hidden>${escapeHTML(fallbackText)}</span>`
+          : `<span class="vendor-logo-fallback" style="font-size:${fallbackFontSize}px">${escapeHTML(fallbackText)}</span>`;
         const certificationTags = [
           ...new Set(
             (vendor.certifications || []).flatMap(
@@ -225,7 +240,7 @@
     if (list.length > visible.length) {
       grid.insertAdjacentHTML(
         "beforeend",
-        '<button type="button" id="loadMoreVendors" class="btn btn-outline-light w-100 mt-3">Load more vendors</button>',
+        '<button type="button" id="loadMoreVendors" class="vendor-load-more">Load More Vendors <i class="fa-solid fa-chevron-down" aria-hidden="true"></i></button>',
       );
       document
         .getElementById("loadMoreVendors")
@@ -671,16 +686,26 @@
     cover.alt = `${exam.vendor} ${exam.examCode} exam preparation study guide cover`;
     document.getElementById("vendorExamVendor").textContent = exam.vendor;
     document.getElementById("vendorExamDetailTitle").textContent =
-      exam.examTitle;
+      exam.examCode ? `${exam.examCode} Dumps 2027` : exam.examTitle;
     document.getElementById("vendorExamMetrics").innerHTML = [
-      ["Exam code", exam.examCode],
-      ["Question count", exam.questionCount],
-      ["Updated", exam.updatedYear],
+      ["Exam Code", exam.examCode],
+      ["Vendor", exam.vendor],
+      ["Exam Name", exam.examTitle],
+      ["Content Update", exam.updatedYear],
+      [
+        "Questions",
+        Number(exam.questionCount) > 0
+          ? `${exam.questionCount}+ With Detailed Explanations`
+          : "",
+      ],
+      ["Product Type", "Exam Prep Material & Practice Simulator"],
+      ["File Format", "PDF + Exam Simulator"],
     ]
-      .map(
-        ([label, value]) =>
-          `<div><span>${escapeHTML(label)}</span><strong>${escapeHTML(value)}</strong></div>`,
-      )
+      .filter(([, value]) => String(value || "").trim())
+      .map(([label, value]) => {
+        const fullWidth = label === "Exam Code" ? ' class="exam-info-full"' : "";
+        return `<div${fullWidth}><span>${escapeHTML(label)}</span><strong>${escapeHTML(value)}</strong></div>`;
+      })
       .join("");
     document.getElementById("vendorExamDescription").textContent =
       exam.detailDescription;
@@ -691,7 +716,6 @@
       .join("");
     document.getElementById("vendorExamPrice").textContent =
       `$${Number(exam.price).toFixed(2)}`;
-    document.getElementById("vendorExamAccess").textContent = exam.accessType;
     document.getElementById("buyExamNow").textContent =
       `Buy Now for $${Number(exam.price).toFixed(2)}`;
 
@@ -706,9 +730,11 @@
     document.getElementById("vendorModalTitle").textContent = vendor.name;
     document.getElementById("vendorModalDescription").textContent =
       vendor.description;
+    const fallbackText = vendor.logoText || vendor.name;
+    const fallbackFontSize = fitVendorLogoFallback(fallbackText);
     const logo = vendor.logoUrl
-      ? `<img src="${escapeHTML(vendor.logoUrl)}" alt="${escapeHTML(vendor.name)} logo" width="84" height="84" decoding="async" onerror="this.hidden=true;this.nextElementSibling.hidden=false"><span class="vendor-logo-fallback" hidden>${escapeHTML(vendor.logoText || vendor.name)}</span>`
-      : `<span class="vendor-logo-fallback">${escapeHTML(vendor.logoText || vendor.name)}</span>`;
+      ? `<img src="${escapeHTML(vendor.logoUrl)}" alt="${escapeHTML(vendor.name)} logo" width="84" height="84" decoding="async" onerror="this.hidden=true;this.nextElementSibling.hidden=false"><span class="vendor-logo-fallback" style="font-size:${fallbackFontSize}px" hidden>${escapeHTML(fallbackText)}</span>`
+      : `<span class="vendor-logo-fallback" style="font-size:${fallbackFontSize}px">${escapeHTML(fallbackText)}</span>`;
     document.getElementById("vendorModalLogo").innerHTML = logo;
     const certifications = vendor.certifications || [];
     const visibleCertifications =
