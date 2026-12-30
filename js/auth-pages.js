@@ -293,54 +293,146 @@ function initForgotPassword() {
   });
 }
 
-async function loadOrders() {
-  const list = document.getElementById("ordersList");
-  if (!list) return;
-  list.textContent = "Loading your orders...";
+function formatAccountDate(value) {
+  if (!value) return "—";
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) ? "—" : date.toLocaleDateString();
+}
 
-  const { data, error } = await supabaseClient
-    .from("orders")
-    .select("id,total_cents,created_at,paid_at,order_items(exam_name,exam_code)")
-    .eq("status", "paid")
-    .order("paid_at", { ascending: false })
-    .limit(50);
+function formatAccountPrice(cents, currency) {
+  const code = /^[a-z]{3}$/i.test(currency || "") ? currency.toUpperCase() : "USD";
+  const amount = Number(cents);
+  return Number.isFinite(amount)
+    ? new Intl.NumberFormat(undefined, { style: "currency", currency: code }).format(amount / 100)
+    : "—";
+}
 
-  if (error) {
-    list.textContent = "Your orders could not be loaded. Please try again later.";
+function addTableRow(body, values) {
+  const row = document.createElement("tr");
+  values.forEach((value) => {
+    const cell = document.createElement("td");
+    cell.textContent = value == null || value === "" ? "—" : String(value);
+    row.appendChild(cell);
+  });
+  body.appendChild(row);
+}
+
+async function loadDashboardRecords(user) {
+  const purchasedMessage = document.getElementById("purchasedMessage");
+  const purchasedEmpty = document.getElementById("purchasedEmpty");
+  const purchasedWrap = document.getElementById("purchasedTableWrap");
+  const purchasedRows = document.getElementById("purchasedRows");
+  const purchaseCount = document.getElementById("purchaseCount");
+  const manualSection = document.getElementById("manualAccessSection");
+  const manualMessage = document.getElementById("manualAccessMessage");
+  const manualRows = document.getElementById("manualAccessRows");
+
+  purchasedMessage.textContent = "Loading your purchases...";
+  purchasedEmpty.hidden = true;
+  purchasedWrap.hidden = true;
+  purchasedRows.replaceChildren();
+  purchaseCount.textContent = "0 exams";
+  manualSection.hidden = true;
+  manualRows.replaceChildren();
+  manualMessage.textContent = "";
+
+  const [ordersResult, accessResult] = await Promise.all([
+    supabaseClient
+      .from("orders")
+      .select("id,user_id,status,currency,total_cents,created_at,paid_at,order_items(id,exam_id,exam_name,exam_code,unit_price_cents,product_type)")
+      .eq("user_id", user.id)
+      .eq("status", "paid")
+      .order("paid_at", { ascending: false, nullsFirst: false })
+      .limit(50),
+    supabaseClient
+      .from("engine_access")
+      .select("id,user_id,exam_id,order_ref,starts_at,expires_at")
+      .eq("user_id", user.id)
+      .order("starts_at", { ascending: false }),
+  ]);
+
+  const accessEntries = accessResult.data || [];
+  if (ordersResult.error) {
+    purchasedMessage.textContent = "Your purchases could not be loaded. Please try again later.";
+  } else {
+    const orders = ordersResult.data || [];
+    const items = orders.flatMap((order) =>
+      (order.order_items || []).map((item) => ({ ...item, order })),
+    );
+    purchaseCount.textContent = `${items.length} ${items.length === 1 ? "exam" : "exams"}`;
+
+    if (!items.length) {
+      purchasedMessage.textContent = "";
+      purchasedEmpty.hidden = false;
+    } else {
+      purchasedMessage.textContent = "";
+      items.forEach((item) => {
+        const order = item.order;
+        const productType = {
+          pdf: "PDF",
+          engine: "Simulator",
+          bundle: "Bundle",
+        }[item.product_type] || item.product_type || "—";
+        const matchingAccess = accessEntries
+          .filter((entry) => entry.order_ref === order.id && entry.exam_id === item.exam_id)
+          .sort((left, right) => new Date(right.expires_at || 0) - new Date(left.expires_at || 0))[0];
+        let expiry = "Not applicable";
+        if (item.product_type === "engine" || item.product_type === "bundle") {
+          expiry = accessResult.error
+            ? "Unable to load"
+            : matchingAccess
+              ? formatAccountDate(matchingAccess.expires_at)
+              : "No simulator access";
+        }
+
+        addTableRow(purchasedRows, [
+          item.exam_name,
+          item.exam_code,
+          productType,
+          formatAccountDate(order.paid_at || order.created_at),
+          formatAccountPrice(item.unit_price_cents, order.currency),
+          `#${String(order.id).slice(0, 8).toUpperCase()}`,
+          expiry,
+        ]);
+      });
+      purchasedWrap.hidden = false;
+    }
+  }
+
+  if (accessResult.error) {
+    manualSection.hidden = false;
+    manualMessage.textContent = "Admin-granted access could not be loaded. Please try again later.";
+    console.error("Dashboard engine access could not be loaded:", accessResult.error);
     return;
   }
 
-  if (!data || !data.length) {
-    list.textContent = "You have no paid orders yet.";
-    return;
+  const manualEntries = accessEntries.filter((entry) => entry.order_ref === "manual");
+  if (!manualEntries.length) return;
+
+  manualSection.hidden = false;
+  const examIds = [...new Set(manualEntries.map((entry) => entry.exam_id).filter(Boolean))];
+  let examsById = new Map();
+  if (examIds.length) {
+    const { data: exams, error } = await supabaseClient
+      .from("exams")
+      .select("id,name,exam_code")
+      .in("id", examIds);
+    if (error) {
+      manualMessage.textContent = "Some exam details could not be loaded; exam IDs are shown instead.";
+      console.error("Dashboard manual-access exam details could not be loaded:", error);
+    } else {
+      examsById = new Map((exams || []).map((exam) => [exam.id, exam]));
+    }
   }
 
-  list.replaceChildren();
-
-  data.forEach((order) => {
-    const card = document.createElement("div");
-    card.className = "order-card";
-
-    const head = document.createElement("div");
-    head.className = "order-card-head";
-    const date = document.createElement("span");
-    date.textContent = new Date(order.paid_at || order.created_at).toLocaleDateString();
-    const total = document.createElement("strong");
-    total.textContent = `$${(order.total_cents / 100).toFixed(2)}`;
-    head.append(date, total);
-
-    const items = document.createElement("ul");
-    (order.order_items || []).forEach((item) => {
-      const li = document.createElement("li");
-      li.textContent = item.exam_code ? `${item.exam_name} (${item.exam_code})` : item.exam_name;
-      items.appendChild(li);
-    });
-
-    const ref = document.createElement("small");
-    ref.textContent = `Order ${String(order.id).slice(0, 8).toUpperCase()}`;
-
-    card.append(head, items, ref);
-    list.appendChild(card);
+  manualEntries.forEach((entry) => {
+    const exam = examsById.get(entry.exam_id);
+    addTableRow(manualRows, [
+      exam?.name || entry.exam_id,
+      exam?.exam_code,
+      formatAccountDate(entry.starts_at),
+      formatAccountDate(entry.expires_at),
+    ]);
   });
 }
 
@@ -349,6 +441,39 @@ async function initDashboard() {
   const content = document.getElementById("dashboardContent");
   const message = document.getElementById("dashboardMessage");
   const retryButton = document.getElementById("retrySession");
+  const refreshButton = document.getElementById("refreshDashboard");
+  const editProfileButton = document.getElementById("editProfileButton");
+  const profileForm = document.getElementById("profileEditForm");
+  const profileFeedback = document.getElementById("profileFeedback");
+  const passwordForm = document.getElementById("passwordForm");
+  const passwordFeedback = document.getElementById("passwordFeedback");
+  let currentUser = null;
+
+  const renderProfile = (user) => {
+    const fullName = [
+      user.user_metadata?.full_name,
+      user.user_metadata?.display_name,
+      user.email?.split("@")[0],
+    ].find((value) => typeof value === "string" && value.trim())?.trim() || "Customer";
+    const phone =
+      typeof user.user_metadata?.phone === "string"
+        ? user.user_metadata.phone
+        : "";
+    document.getElementById("profileName").textContent = fullName;
+    document.getElementById("profileEmail").textContent = user.email || "";
+    document.getElementById("profileInitial").textContent = fullName.trim().charAt(0).toUpperCase() || "E";
+    document.getElementById("profileFullName").textContent = fullName;
+    document.getElementById("profileEmailInfo").textContent = user.email || "";
+    document.getElementById("profilePhone").textContent = phone || "Not provided";
+    document.getElementById("profileCreated").textContent = formatAccountDate(user.created_at);
+    document.getElementById("editFullName").value = fullName;
+    document.getElementById("editEmail").value = user.email || "";
+    document.getElementById("editPhone").value = phone;
+    document.getElementById("emailVerificationStatus").textContent =
+      user.email_confirmed_at || user.confirmed_at
+        ? "Verified"
+        : "Not verified";
+  };
 
   const loadUser = async () => {
     retryButton.hidden = true;
@@ -363,16 +488,13 @@ async function initDashboard() {
         return;
       }
 
-      const name =
-        user.user_metadata?.full_name || user.email?.split("@")[0] || "there";
-      document.getElementById("welcomeName").textContent = name;
-      document.getElementById("accountEmail").textContent = user.email || "";
-      document.getElementById("accountRole").textContent =
-        user.app_metadata?.role || "Customer";
+      currentUser = user;
+      renderProfile(user);
       loadingMessage.hidden = true;
       content.hidden = false;
-      loadOrders();
-    } catch {
+      await loadDashboardRecords(user);
+    } catch (error) {
+      console.error("Dashboard profile could not be loaded:", error);
       loadingMessage.hidden = true;
       showMessage(
         message,
@@ -384,17 +506,125 @@ async function initDashboard() {
   };
 
   retryButton.addEventListener("click", loadUser);
+  refreshButton.addEventListener("click", async () => {
+    setLoading(refreshButton, true, "Refreshing...");
+    try {
+      await loadUser();
+    } finally {
+      setLoading(refreshButton, false);
+    }
+  });
   document.getElementById("logoutButton").addEventListener("click", async (event) => {
     const button = event.currentTarget;
-    const dashboardMessage = document.getElementById("dashboardMessage");
-    showMessage(dashboardMessage, "", "error");
+    showMessage(message, "", "error");
     setLoading(button, true, "Signing out...");
 
     try {
       await signOut();
       window.location.replace("../login/");
-    } catch {
-      showMessage(dashboardMessage, "Sign out failed. Please try again.", "error");
+    } catch (error) {
+      console.error("Dashboard sign out failed:", error);
+      showMessage(message, "Sign out failed. Please try again.", "error");
+      setLoading(button, false);
+    }
+  });
+
+  editProfileButton.addEventListener("click", () => {
+    showMessage(message, "", "error");
+    showMessage(profileFeedback, "", "error");
+    profileForm.hidden = false;
+    document.getElementById("editFullName").focus();
+  });
+  document.getElementById("cancelProfileEdit").addEventListener("click", () => {
+    profileForm.hidden = true;
+    showMessage(profileFeedback, "", "error");
+  });
+  profileForm.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    showMessage(profileFeedback, "", "error");
+    const fullName = document.getElementById("editFullName").value.trim();
+    if (!fullName) {
+      showMessage(profileFeedback, "Full name is required.", "error");
+      document.getElementById("editFullName").focus();
+      return;
+    }
+
+    const button = document.getElementById("saveProfileButton");
+    setLoading(button, true, "Saving...");
+    try {
+      const phone = document.getElementById("editPhone").value.trim();
+      const { data, error } = await supabaseClient.auth.updateUser({
+        data: { ...currentUser.user_metadata, full_name: fullName, phone },
+      });
+      if (error) throw error;
+      currentUser = data.user;
+      renderProfile(currentUser);
+      profileForm.hidden = true;
+      showMessage(message, "Profile updated successfully.", "success");
+    } catch (error) {
+      console.error("Dashboard profile update failed:", error);
+      showMessage(profileFeedback, getAuthErrorMessage(error, "profile"), "error");
+    } finally {
+      setLoading(button, false);
+    }
+  });
+
+  document.getElementById("changePasswordButton").addEventListener("click", () => {
+    showMessage(passwordFeedback, "", "error");
+    passwordForm.hidden = false;
+    document.getElementById("currentPassword").focus();
+  });
+  document.getElementById("cancelPasswordChange").addEventListener("click", () => {
+    passwordForm.reset();
+    passwordForm.hidden = true;
+    showMessage(passwordFeedback, "", "error");
+  });
+  passwordForm.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    showMessage(passwordFeedback, "", "error");
+    const currentPassword = document.getElementById("currentPassword").value;
+    const newPassword = document.getElementById("newPassword").value;
+    const confirmPassword = document.getElementById("confirmNewPassword").value;
+    if (newPassword.length < 8) {
+      showMessage(passwordFeedback, "Choose a password with at least 8 characters.", "error");
+      document.getElementById("newPassword").focus();
+      return;
+    }
+    if (newPassword !== confirmPassword) {
+      showMessage(passwordFeedback, "Passwords do not match.", "error");
+      document.getElementById("confirmNewPassword").focus();
+      return;
+    }
+
+    const button = document.getElementById("savePasswordButton");
+    setLoading(button, true, "Verifying...");
+    try {
+      const { error: verifyError } = await supabaseClient.auth.signInWithPassword({
+        email: currentUser.email,
+        password: currentPassword,
+      });
+      if (verifyError) {
+        if (verifyError.code === "invalid_credentials" || verifyError.message?.toLowerCase().includes("invalid login credentials")) {
+          throw new Error("Current password is incorrect.");
+        }
+        throw verifyError;
+      }
+
+      setLoading(button, true, "Updating...");
+      await updatePassword(newPassword);
+      passwordForm.reset();
+      passwordForm.hidden = true;
+      showMessage(message, "Password updated successfully.", "success");
+    } catch (error) {
+      console.error("Dashboard password update failed:", error);
+      showMessage(
+        passwordFeedback,
+        error.message === "Current password is incorrect."
+          ? error.message
+          : getAuthErrorMessage(error, "password"),
+        "error",
+      );
+    } finally {
       setLoading(button, false);
     }
   });

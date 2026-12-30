@@ -573,7 +573,34 @@ window.supabaseClient = sb;
   });
 
   if (!(baked && list && !fresh)) {
-    window.dispatchEvent(new CustomEvent("exam:detail", { detail: current }));
+    const showDetail = () =>
+      window.dispatchEvent(new CustomEvent("exam:detail", { detail: current }));
+    if (!baked) {
+      showDetail();
+    } else {
+      // Load the published content live; on error the baked copy stays in place.
+      sb.from("exam_content")
+        .select(
+          "exam_id,meta_title,meta_description,meta_keywords,faqs,demo_questions,scenarios,article_html",
+        )
+        .eq("exam_id", current.id)
+        .eq("status", "published")
+        .maybeSingle()
+        .then(
+          ({ data, error }) => {
+            if (error) {
+              console.warn("Exam content refresh failed:", error);
+              return;
+            }
+            window.EXAM_CONTENT = {
+              ...(window.EXAM_CONTENT || {}),
+              [current.id]: data,
+            };
+          },
+          (error) => console.warn("Exam content refresh failed:", error),
+        )
+        .then(showDetail);
+    }
   }
 
   if (baked) {

@@ -4,7 +4,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="theme-color" content="#071A2F" />
-    <title>Dashboard | ExamsTurbo</title>
+    <title>My Profile | ExamsTurbo</title>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
@@ -22,30 +22,116 @@
     <link rel="stylesheet" href="../css/style.css?v=20261226-0029" />
     <link rel="stylesheet" href="../css/auth.css" />
     <style>
-      .auth-orders { margin: 1.5rem 0; }
-      .auth-orders h2 { font-size: 1.15rem; margin-bottom: 0.75rem; }
-      .order-card { border: 1px solid rgba(255, 255, 255, 0.18); border-radius: 10px; padding: 0.9rem 1rem; margin-bottom: 0.75rem; }
-      .order-card-head { display: flex; justify-content: space-between; margin-bottom: 0.4rem; }
-      .order-card ul { margin: 0 0 0.4rem 1.1rem; padding: 0; }
-      .order-card small { opacity: 0.7; }
+      .account-main { display: block; }
+      .account-page { width: min(100%, 920px); margin: 0 auto; }
+      .account-page-header, .account-section-heading, .account-profile-card, .account-actions { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+      .account-page-header { margin-bottom: 20px; }
+      .account-page-header h1 { margin: 0; font: 30px "Anton", sans-serif; }
+      .account-page-header p { margin: 4px 0 0; color: var(--secondary-text); }
+      .account-page-actions, .account-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+      .account-panel, .account-profile-card { margin-bottom: 16px; padding: 20px; border: 1px solid rgba(255,255,255,.12); border-radius: 12px; background: rgba(16,47,79,.78); }
+      .account-profile-card { justify-content: flex-start; }
+      .account-avatar { width: 52px; height: 52px; display: grid; flex: 0 0 auto; place-items: center; border: 1px solid rgba(255,154,46,.55); border-radius: 12px; background: rgba(255,122,0,.14); color: var(--orange-light); font-size: 22px; font-weight: 800; }
+      .account-profile-copy { min-width: 0; flex: 1; }
+      .account-profile-copy h2 { margin: 0; font-size: 20px; font-weight: 800; overflow-wrap: anywhere; }
+      .account-profile-copy p { margin: 4px 0 0; color: var(--secondary-text); overflow-wrap: anywhere; }
+      .account-section-heading { margin-bottom: 14px; }
+      .account-section-heading h2 { margin: 0; font-size: 18px; font-weight: 800; }
+      .account-section-heading p { margin: 3px 0 0; color: var(--secondary-text); font-size: 13px; }
+      .account-data-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+      .account-data-item { min-width: 0; padding: 12px; border: 1px solid rgba(255,255,255,.1); border-radius: 8px; background: rgba(7,26,47,.48); }
+      .account-data-item span { display: block; color: var(--secondary-text); font-size: 13px; }
+      .account-data-item strong { display: block; margin-top: 4px; overflow-wrap: anywhere; }
+      .account-table-wrap { overflow-x: auto; }
+      .account-table { width: 100%; min-width: 790px; border-collapse: collapse; font-size: 13px; }
+      .account-table th, .account-table td { padding: 11px 9px; border-bottom: 1px solid rgba(255,255,255,.1); text-align: left; vertical-align: top; }
+      .account-table th { color: var(--orange-light); font-size: 12px; }
+      .account-table tbody tr:last-child td { border-bottom: 0; }
+      .account-empty { padding: 24px 16px; border: 1px dashed rgba(255,154,46,.42); border-radius: 9px; color: var(--secondary-text); text-align: center; }
+      .account-empty i { display: block; margin-bottom: 8px; color: var(--orange-light); font-size: 22px; }
+      .account-empty p { margin: 5px 0 14px; }
+      .account-status { color: var(--secondary-text); font-size: 14px; }
+      .account-security-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 13px 0; border-top: 1px solid rgba(255,255,255,.1); }
+      .account-security-row:first-of-type { border-top: 0; }
+      .account-form { margin-top: 16px; padding-top: 16px; border-top: 1px solid rgba(255,255,255,.1); }
+      .account-feedback { margin: 10px 0 0; color: var(--orange-light); font-size: 14px; }
+      .account-feedback.is-error { color: #ffb4a8; }
+      .account-feedback.is-success { color: #b6f1cb; }
+      @media (max-width: 650px) {
+        .account-page-header, .account-profile-card { align-items: flex-start; flex-wrap: wrap; }
+        .account-page-header { flex-direction: column; }
+        .account-page-actions { width: 100%; }
+        .account-page-actions .btn { flex: 1; }
+        .account-data-grid { grid-template-columns: 1fr; }
+        .account-panel, .account-profile-card { padding: 16px; }
+      }
     </style>
   </head>
   <body class="auth-page" data-auth-page="dashboard">
-    <header class="auth-topbar">
-      <div class="container auth-topbar-inner">
-        <a class="brand auth-brand" href="../index.html" aria-label="ExamsTurbo home">
-          <span class="brand-mark">
-            <img src="../assets/images/exams-turbo-icon.png" alt="" aria-hidden="true" />
-          </span>
+    <header class="site-header">
+      <nav class="navbar navbar-expand-xl container">
+        <a class="navbar-brand brand" href="/" aria-label="ExamsTurbo home">
+          <span class="brand-mark"><img src="/assets/images/exams-turbo-icon.webp" alt="" width="30" height="30" decoding="async" aria-hidden="true" /></span>
           <span><span class="brand-exams">EXAMS</span><span class="brand-turbo">TURBO</span></span>
         </a>
-        <a class="auth-home-link" href="../vendors.html">Browse Vendors</a>
-      </div>
+        <button class="navbar-toggler nav-toggle" type="button" data-bs-toggle="collapse" data-bs-target="#mainNav" aria-controls="mainNav" aria-expanded="false" aria-label="Toggle navigation">
+          <i class="fa-solid fa-bars" aria-hidden="true"></i>
+        </button>
+        <div class="collapse navbar-collapse" id="mainNav">
+          <ul class="navbar-nav mx-auto">
+            <li class="nav-item"><a class="nav-link" href="/">Home</a></li>
+            <li class="nav-item"><a class="nav-link" href="/vendors/">Vendors</a></li>
+            <li class="nav-item"><a class="nav-link" href="/blog/">Blog</a></li>
+            <li class="nav-item"><a class="nav-link" href="/community/">Community</a></li>
+            <li class="nav-item"><a class="nav-link" href="/about/">About Us</a></li>
+            <li class="nav-item"><a class="nav-link" href="/contact/">Contact</a></li>
+          </ul>
+          <div class="nav-actions">
+            <div class="navbar-search">
+              <button class="navbar-search-toggle" type="button" aria-label="Open search" aria-expanded="false">
+                <i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i>
+              </button>
+              <form class="navbar-search-form" role="search">
+                <i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i>
+                <label class="visually-hidden" for="navbarSearchInput">Search exams or vendors</label>
+                <input id="navbarSearchInput" class="navbar-search-input" type="search" autocomplete="off" placeholder="Search exams or vendors" aria-controls="navbarSearchDropdown" aria-expanded="false" />
+                <div id="navbarSearchDropdown" class="navbar-search-dropdown" role="listbox" hidden></div>
+              </form>
+            </div>
+            <button class="cart-button" id="openCart" aria-label="Open shopping cart">
+              <i class="fa-solid fa-cart-shopping" aria-hidden="true"></i><span class="cart-label">Cart</span>
+              <span class="cart-count" id="cartCount">0</span>
+            </button>
+            <div class="navbar-auth-state">
+              <a class="btn btn-outline-light btn-sm portal-btn" data-navbar-login href="/login/" hidden>Login Portal</a>
+              <div class="navbar-account" data-navbar-account hidden>
+                <a class="navbar-account-profile" href="/dashboard/" aria-label="My Profile"><i class="fa-solid fa-user" aria-hidden="true"></i><span data-navbar-name></span></a>
+                <button class="navbar-account-toggle" type="button" data-navbar-menu-toggle aria-label="Open account menu" aria-haspopup="true" aria-expanded="false"><i class="fa-solid fa-chevron-down" aria-hidden="true"></i></button>
+                <div class="navbar-account-menu" role="menu" hidden><a href="/dashboard/" role="menuitem">My Profile</a><button type="button" role="menuitem" data-navbar-signout>Sign Out</button></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </nav>
     </header>
 
-    <main class="auth-main">
-      <section class="auth-card auth-card-wide" aria-labelledby="dashboardTitle">
-        <p class="auth-eyebrow">Your ExamsTurbo account</p>
+    <main class="auth-main account-main">
+      <div class="account-page">
+        <div class="account-page-header">
+          <div>
+            <p class="auth-eyebrow">Customer account</p>
+            <h1 id="dashboardTitle">My Profile</h1>
+            <p>Manage your personal information and exam access.</p>
+          </div>
+          <div class="account-page-actions">
+            <button id="refreshDashboard" class="btn btn-outline-light btn-sm" type="button">
+              <i class="fa-solid fa-rotate me-1" aria-hidden="true"></i>Refresh
+            </button>
+            <button id="logoutButton" class="btn btn-outline-light btn-sm" type="button">
+              <i class="fa-solid fa-right-from-bracket me-1" aria-hidden="true"></i>Sign Out
+            </button>
+          </div>
+        </div>
         <div id="dashboardLoading" class="auth-loading" role="status">Verifying your session...</div>
         <div id="dashboardMessage" class="auth-feedback" role="alert" aria-live="polite" hidden></div>
         <button id="retrySession" class="btn btn-outline-light portal-btn" type="button" hidden>
@@ -53,30 +139,157 @@
         </button>
 
         <div id="dashboardContent" class="auth-dashboard-content" hidden>
-          <h1 id="dashboardTitle">Welcome back, <span id="welcomeName"></span></h1>
-          <p class="auth-description">Your account is signed in and ready.</p>
-          <div class="auth-account-list">
-            <div class="auth-account-item">
-              <span>Email address</span>
-              <strong id="accountEmail"></strong>
+          <section class="account-profile-card" aria-label="Account overview">
+            <div class="account-avatar" id="profileInitial" aria-hidden="true">E</div>
+            <div class="account-profile-copy">
+              <h2 id="profileName"></h2>
+              <p id="profileEmail"></p>
             </div>
-            <div class="auth-account-item">
-              <span>Account role</span>
-              <strong id="accountRole"></strong>
-            </div>
-          </div>
-          <section class="auth-orders" aria-labelledby="ordersTitle">
-            <h2 id="ordersTitle">My Orders</h2>
-            <div id="ordersList" aria-live="polite"></div>
+            <button id="editProfileButton" class="btn btn-orange btn-sm" type="button">
+              <i class="fa-solid fa-pen me-1" aria-hidden="true"></i>Edit Profile
+            </button>
           </section>
-          <button id="logoutButton" class="btn btn-orange auth-submit" type="button">
-            Logout
-          </button>
+
+          <section class="account-panel" aria-labelledby="personalInfoTitle">
+            <div class="account-section-heading">
+              <div>
+                <h2 id="personalInfoTitle">Personal Information</h2>
+                <p>Manage your account details.</p>
+              </div>
+            </div>
+            <div class="account-data-grid" id="profileInformation">
+              <div class="account-data-item"><span>Full name</span><strong id="profileFullName"></strong></div>
+              <div class="account-data-item"><span>Email address</span><strong id="profileEmailInfo"></strong></div>
+              <div class="account-data-item"><span>Phone number</span><strong id="profilePhone"></strong></div>
+              <div class="account-data-item"><span>Account created</span><strong id="profileCreated"></strong></div>
+            </div>
+            <form id="profileEditForm" class="auth-form account-form" hidden>
+              <div class="auth-field">
+                <label for="editFullName">Full name</label>
+                <input id="editFullName" class="auth-input" type="text" maxlength="60" autocomplete="name" required />
+              </div>
+              <div class="auth-field">
+                <label for="editEmail">Email address (read only)</label>
+                <input id="editEmail" class="auth-input" type="email" readonly disabled />
+              </div>
+              <div class="auth-field">
+                <label for="editPhone">Phone number</label>
+                <input id="editPhone" class="auth-input" type="tel" maxlength="40" autocomplete="tel" />
+              </div>
+              <p id="profileFeedback" class="account-feedback" role="status" aria-live="polite"></p>
+              <div class="account-actions">
+                <button id="saveProfileButton" class="btn btn-orange" type="submit">Save Changes</button>
+                <button id="cancelProfileEdit" class="btn btn-outline-light" type="button">Cancel</button>
+              </div>
+            </form>
+          </section>
+
+          <section class="account-panel" aria-labelledby="purchasesTitle">
+            <div class="account-section-heading">
+              <div>
+                <h2 id="purchasesTitle">My Purchased Exams</h2>
+                <p>Your exam purchases and access details.</p>
+              </div>
+              <strong id="purchaseCount">0 exams</strong>
+            </div>
+            <p id="purchasedMessage" class="account-status" role="status" aria-live="polite">Loading your purchases...</p>
+            <div id="purchasedEmpty" class="account-empty" hidden>
+              <i class="fa-solid fa-graduation-cap" aria-hidden="true"></i>
+              <strong>No purchased exams yet</strong>
+              <p>Your completed purchases will appear here.</p>
+              <a class="btn btn-orange btn-sm" href="/vendors/">Explore Exams</a>
+            </div>
+            <div id="purchasedTableWrap" class="account-table-wrap" hidden>
+              <table class="account-table">
+                <thead>
+                  <tr><th>Exam</th><th>Code</th><th>Product</th><th>Purchase date</th><th>Price</th><th>Order number</th><th>Access expiry</th></tr>
+                </thead>
+                <tbody id="purchasedRows"></tbody>
+              </table>
+            </div>
+          </section>
+
+          <section id="manualAccessSection" class="account-panel" aria-labelledby="manualAccessTitle" hidden>
+            <div class="account-section-heading">
+              <div>
+                <h2 id="manualAccessTitle">Admin-granted Access</h2>
+                <p>Exams your account can access by manual approval.</p>
+              </div>
+            </div>
+            <p id="manualAccessMessage" class="account-status" role="status" aria-live="polite"></p>
+            <div class="account-table-wrap">
+              <table class="account-table">
+                <thead><tr><th>Exam</th><th>Code</th><th>Granted</th><th>Access expiry</th></tr></thead>
+                <tbody id="manualAccessRows"></tbody>
+              </table>
+            </div>
+          </section>
+
+          <section class="account-panel" aria-labelledby="securityTitle">
+            <div class="account-section-heading">
+              <div>
+                <h2 id="securityTitle">Account Security</h2>
+                <p>Keep your account secure.</p>
+              </div>
+            </div>
+            <div class="account-security-row">
+              <div><strong>Email verification</strong><div id="emailVerificationStatus" class="account-status"></div></div>
+            </div>
+            <div class="account-security-row">
+              <div><strong>Password</strong><div class="account-status">Change your account password securely.</div></div>
+              <button id="changePasswordButton" class="btn btn-outline-light btn-sm" type="button">Change Password</button>
+            </div>
+            <form id="passwordForm" class="auth-form account-form" hidden>
+              <div class="auth-field">
+                <label for="currentPassword">Current password</label>
+                <input id="currentPassword" class="auth-input" type="password" autocomplete="current-password" required />
+              </div>
+              <div class="auth-field">
+                <label for="newPassword">New password</label>
+                <input id="newPassword" class="auth-input" type="password" minlength="8" autocomplete="new-password" required />
+              </div>
+              <div class="auth-field">
+                <label for="confirmNewPassword">Confirm new password</label>
+                <input id="confirmNewPassword" class="auth-input" type="password" minlength="8" autocomplete="new-password" required />
+              </div>
+              <p id="passwordFeedback" class="account-feedback" role="status" aria-live="polite"></p>
+              <div class="account-actions">
+                <button id="savePasswordButton" class="btn btn-orange" type="submit">Update Password</button>
+                <button id="cancelPasswordChange" class="btn btn-outline-light" type="button">Cancel</button>
+              </div>
+            </form>
+          </section>
         </div>
-      </section>
+      </div>
     </main>
 
     <footer class="auth-footer">© 2026 ExamsTurbo. All rights reserved.</footer>
+    <div class="drawer-backdrop" id="drawerBackdrop"></div>
+    <aside class="cart-drawer" id="cartDrawer" aria-label="Shopping cart" aria-hidden="true">
+      <div class="drawer-header">
+        <div><div class="section-kicker">YOUR SELECTION</div><h2>Shopping Cart <span id="drawerCount">(0)</span></h2></div>
+        <button id="closeCart" class="drawer-close" aria-label="Close cart"><i class="fa-solid fa-xmark"></i></button>
+      </div>
+      <div class="drawer-items" id="cartItems"></div>
+      <div class="drawer-empty" id="cartEmpty">
+        <i class="fa-solid fa-cart-shopping"></i><h3>Your cart is empty</h3>
+        <p>Explore a vendor library and add a product to get started.</p>
+        <a class="btn btn-orange" href="/vendors/">Browse Vendors</a>
+      </div>
+      <div class="drawer-checkout" id="checkoutPanel">
+        <div class="subtotal-row"><span>Subtotal</span><strong id="cartSubtotal">$0.00</strong></div>
+        <a class="btn btn-orange w-100" href="/checkout.html">Proceed to Checkout</a>
+        <small>Online checkout coming soon.</small>
+      </div>
+    </aside>
+    <div class="toast-container position-fixed bottom-0 end-0 p-3">
+      <div id="siteToast" class="toast custom-toast" role="status" aria-live="polite">
+        <div class="toast-body"><i class="fa-solid fa-circle-check"></i><span id="toastMessage">Added to cart</span></div>
+      </div>
+    </div>
+    <script defer src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+    <script defer src="../js/cart.js"></script>
+    <script defer src="../js/site.js"></script>
     <script type="module" src="../js/auth-pages.js"></script>
   </body>
 </html>

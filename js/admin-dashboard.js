@@ -1292,6 +1292,24 @@ function initBlogEditor(value) {
   $("f_content").value = contentEditor.root.innerHTML;
 }
 
+// Track edited fields so that saving an existing record sends only what changed
+function markFormFieldDirty(event) {
+  const upload = event.target.closest("[data-upload-for]");
+  if (upload) {
+    formDirtyFields.add(upload.dataset.uploadFor);
+    return;
+  }
+  const date = event.target.closest("[data-date-for]");
+  if (date) {
+    formDirtyFields.add(date.dataset.dateFor);
+    return;
+  }
+  const field = event.target.closest("[id^='f_']");
+  if (field) formDirtyFields.add(field.id.slice(2));
+}
+$("formBody").addEventListener("input", markFormFieldDirty);
+$("formBody").addEventListener("change", markFormFieldDirty);
+
 // Image upload (Supabase Storage)
 $("formBody").addEventListener("change", async (event) => {
   const input = event.target.closest("[data-upload-for]");
@@ -1311,23 +1329,6 @@ $("formBody").addEventListener("change", async (event) => {
     cacheControl: "3600",
     upsert: false,
   });
-
-  function markFormFieldDirty(event) {
-    const upload = event.target.closest("[data-upload-for]");
-    if (upload) {
-      formDirtyFields.add(upload.dataset.uploadFor);
-      return;
-    }
-    const date = event.target.closest("[data-date-for]");
-    if (date) {
-      formDirtyFields.add(date.dataset.dateFor);
-      return;
-    }
-    const field = event.target.closest("[id^='f_']");
-    if (field) formDirtyFields.add(field.id.slice(2));
-  }
-  $("formBody").addEventListener("input", markFormFieldDirty);
-  $("formBody").addEventListener("change", markFormFieldDirty);
   if (error) {
     console.error("Upload failed:", error);
     status.textContent = `Upload failed: ${error.message}`;

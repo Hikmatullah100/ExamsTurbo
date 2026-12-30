@@ -23,9 +23,11 @@ let replies = [];
 let likes = [];
 let activeTopic = "All";
 const openReplies = new Set();
+let authSubmitting = false;
 
 const list = $("discussionList");
 const notice = $("communityNotice");
+const navAuthButton = $("navAuthButton");
 const authModal = new bootstrap.Modal($("authModal"));
 let authMode = "login";
 
@@ -41,6 +43,7 @@ function displayName(u) {
 
 /* ---------------- AUTH ---------------- */
 function setAuthMode(mode) {
+  if (authSubmitting) return;
   authMode = mode;
   const signup = mode === "signup";
   $("authModalTitle").textContent = signup ? "Create your account" : "Login";
@@ -60,12 +63,12 @@ function openAuth(mode = "login") {
 }
 
 function updateAuthUI() {
-  const label = user ? `Log out (${displayName(user)})` : "Login / Sign up";
-  const icon = user
-    ? '<i class="fa-solid fa-right-from-bracket ms-2"></i>'
-    : '<i class="fa-solid fa-arrow-right ms-2"></i>';
-  $("joinCommunity").innerHTML = `${esc(label)} ${icon}`;
-  $("navAuthButton").textContent = user ? "Log out" : "Login";
+  const authStatus = $("communityAuthStatus");
+  if (authStatus) {
+    authStatus.hidden = !user;
+    if (user) $("communityUserName").textContent = displayName(user);
+  }
+  if (navAuthButton) navAuthButton.textContent = user ? "Log out" : "Login";
   $("questionForm").hidden = !user;
   $("askLoginPrompt").hidden = !!user;
 }
@@ -79,8 +82,8 @@ async function handleAuthButton() {
   openAuth("login");
 }
 
-$("joinCommunity").addEventListener("click", handleAuthButton);
-$("navAuthButton").addEventListener("click", handleAuthButton);
+navAuthButton?.addEventListener("click", handleAuthButton);
+$("communityLogoutButton")?.addEventListener("click", handleAuthButton);
 document.querySelectorAll("[data-auth-mode]").forEach((button) => {
   button.addEventListener("click", () => setAuthMode(button.dataset.authMode));
 });
@@ -91,13 +94,22 @@ document.querySelectorAll("[data-open-auth]").forEach((button) => {
 $("authForm").addEventListener("submit", async (event) => {
   event.preventDefault();
   const form = event.currentTarget;
-  if (!form.reportValidity()) return;
+  if (authSubmitting || !form.reportValidity()) return;
   const feedback = $("authFeedback");
   const email = $("authEmail").value.trim();
   const password = $("authPassword").value;
-  feedback.textContent = "Please wait...";
+  const submitButton = $("authSubmit");
+  const originalButtonContent = submitButton.innerHTML;
+  const submittingMode = authMode;
+  authSubmitting = true;
+  submitButton.disabled = true;
+  submitButton.setAttribute("aria-busy", "true");
+  submitButton.innerHTML = `<span class="spinner-border spinner-border-sm me-2" aria-hidden="true"></span>${
+    submittingMode === "signup" ? "Creating account..." : "Logging in..."
+  }`;
+  feedback.textContent = "";
   try {
-    if (authMode === "login") {
+    if (submittingMode === "login") {
       const { error } = await sb.auth.signInWithPassword({ email, password });
       if (error) throw error;
       form.reset();
@@ -114,13 +126,17 @@ $("authForm").addEventListener("submit", async (event) => {
       if (data.session) {
         authModal.hide();
       } else {
-        feedback.textContent =
-          "Account created. Please check your email to confirm it, then log in.";
+        feedback.textContent = "Check your email to confirm your account.";
       }
     }
   } catch (error) {
     console.error("Auth failed:", error);
     feedback.textContent = error.message || "Something went wrong. Try again.";
+  } finally {
+    authSubmitting = false;
+    submitButton.disabled = false;
+    submitButton.removeAttribute("aria-busy");
+    submitButton.innerHTML = originalButtonContent;
   }
 });
 

@@ -81,6 +81,17 @@
             </li>
           </ul>
           <div class="nav-actions">
+            <div class="navbar-search">
+              <button class="navbar-search-toggle" type="button" aria-label="Open search" aria-expanded="false">
+                <i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i>
+              </button>
+              <form class="navbar-search-form" role="search">
+                <i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i>
+                <label class="visually-hidden" for="navbarSearchInput">Search exams or vendors</label>
+                <input id="navbarSearchInput" class="navbar-search-input" type="search" autocomplete="off" placeholder="Search exams or vendors" aria-controls="navbarSearchDropdown" aria-expanded="false" />
+                <div id="navbarSearchDropdown" class="navbar-search-dropdown" role="listbox" hidden></div>
+              </form>
+            </div>
             <button
               class="cart-button"
               id="openCart"
@@ -89,15 +100,14 @@
               <i class="fa-solid fa-cart-shopping"></i
               ><span class="cart-label">Cart</span
               ><span class="cart-count" id="cartCount">0</span></button
-            ><button
-              class="btn btn-outline-light btn-sm"
-              id="navAuthButton"
-              type="button"
-            >
-              Login</button
-            ><a class="btn btn-orange btn-sm" href="#askQuestion"
-              >Ask a Question</a
-            >
+            ><div class="navbar-auth-state">
+              <a class="btn btn-outline-light btn-sm portal-btn" data-navbar-login href="/login/" hidden>Login Portal</a>
+              <div class="navbar-account" data-navbar-account hidden>
+                <a class="navbar-account-profile" href="/dashboard/" aria-label="My Profile"><i class="fa-solid fa-user" aria-hidden="true"></i><span data-navbar-name></span></a>
+                <button class="navbar-account-toggle" type="button" data-navbar-menu-toggle aria-label="Open account menu" aria-haspopup="true" aria-expanded="false"><i class="fa-solid fa-chevron-down" aria-hidden="true"></i></button>
+                <div class="navbar-account-menu" role="menu" hidden><a href="/dashboard/" role="menuitem">My Profile</a><button type="button" role="menuitem" data-navbar-signout>Sign Out</button></div>
+              </div>
+            </div>
           </div>
         </div>
       </nav>
@@ -114,9 +124,6 @@
             A place to trade study tips, compare learning paths, and help each
             other keep moving forward.
           </p>
-          <button class="btn btn-orange" id="joinCommunity" type="button">
-            Login / Sign up <i class="fa-solid fa-arrow-right ms-2"></i>
-          </button>
         </div>
       </section>
       <section class="section-pad">
@@ -200,6 +207,12 @@
                   Post a question for the community. New posts are reviewed by
                   an admin and appear for everyone once approved.
                 </p>
+                <div class="form-feedback" id="communityAuthStatus" role="status" hidden>
+                  Logged in as <strong id="communityUserName"></strong> ·
+                  <button class="btn btn-outline-light btn-sm" id="communityLogoutButton" type="button">
+                    Log out
+                  </button>
+                </div>
                 <div class="ask-login-prompt" id="askLoginPrompt">
                   <p>Please log in to post a question.</p>
                   <button

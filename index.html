@@ -89,6 +89,17 @@
             </li>
           </ul>
           <div class="nav-actions">
+            <div class="navbar-search">
+              <button class="navbar-search-toggle" type="button" aria-label="Open search" aria-expanded="false">
+                <i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i>
+              </button>
+              <form class="navbar-search-form" role="search">
+                <i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i>
+                <label class="visually-hidden" for="navbarSearchInput">Search exams or vendors</label>
+                <input id="navbarSearchInput" class="navbar-search-input" type="search" autocomplete="off" placeholder="Search exams or vendors" aria-controls="navbarSearchDropdown" aria-expanded="false" />
+                <div id="navbarSearchDropdown" class="navbar-search-dropdown" role="listbox" hidden></div>
+              </form>
+            </div>
             <button
               class="cart-button"
               id="openCart"
@@ -98,14 +109,14 @@
               ><span class="cart-label">Cart</span>
               <span class="cart-count" id="cartCount">0</span>
             </button>
-            <a
-              class="btn btn-outline-light btn-sm portal-btn"
-              href="/login/"
-              >Login Portal</a
-            >
-            <a class="btn btn-orange btn-sm" href="/vendors/"
-              >Start Exploring <i class="fa-solid fa-arrow-right ms-1"></i
-            ></a>
+            <div class="navbar-auth-state">
+              <a class="btn btn-outline-light btn-sm portal-btn" data-navbar-login href="/login/" hidden>Login Portal</a>
+              <div class="navbar-account" data-navbar-account hidden>
+                <a class="navbar-account-profile" href="/dashboard/" aria-label="My Profile"><i class="fa-solid fa-user" aria-hidden="true"></i><span data-navbar-name></span></a>
+                <button class="navbar-account-toggle" type="button" data-navbar-menu-toggle aria-label="Open account menu" aria-haspopup="true" aria-expanded="false"><i class="fa-solid fa-chevron-down" aria-hidden="true"></i></button>
+                <div class="navbar-account-menu" role="menu" hidden><a href="/dashboard/" role="menuitem">My Profile</a><button type="button" role="menuitem" data-navbar-signout>Sign Out</button></div>
+              </div>
+            </div>
           </div>
         </div>
       </nav>
@@ -132,14 +143,18 @@
             <i class="fa-solid fa-magnifying-glass search-icon"></i
             ><input
               id="homeSearch"
+              class="navbar-search-input"
               name="q"
               type="search"
               autocomplete="off"
               placeholder="Search vendors, certifications, or exam codes..."
               aria-label="Search vendors and certifications"
+              aria-controls="homeSearchDropdown"
+              aria-expanded="false"
             /><button class="btn btn-orange btn-sm" type="submit">
               Search
             </button>
+            <div id="homeSearchDropdown" class="navbar-search-dropdown home-search-dropdown" role="listbox" hidden></div>
           </form>
           <div class="trust-row">
             <div class="trust-pill">

@@ -37,7 +37,7 @@ function examHref(row) {
 }
 
 function vendorHref(row) {
-  return `/vendors/?vendor=${encodeURIComponent(row.id)}#vendors`;
+  return `/vendors/${encodeURIComponent(row.id)}/`;
 }
 
 async function searchSupabase(term) {
@@ -141,30 +141,15 @@ function renderResults(dropdown, results, term) {
   dropdown.dataset.term = term;
 }
 
-function initializeSearch(container, anchor = null) {
-  if (container.dataset.navSearchReady === "true") return;
-  container.dataset.navSearchReady = "true";
-
-  const wrapper = document.createElement("div");
-  wrapper.className = "navbar-search";
-  wrapper.innerHTML = `
-    <button class="navbar-search-toggle" type="button" aria-label="Open search" aria-expanded="false">
-      <i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i>
-    </button>
-    <form class="navbar-search-form" role="search">
-      <i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i>
-      <label class="visually-hidden" for="navbarSearchInput">Search exams or vendors</label>
-      <input id="navbarSearchInput" class="navbar-search-input" type="search" autocomplete="off" placeholder="Search exams or vendors" aria-controls="navbarSearchDropdown" aria-expanded="false" />
-      <div id="navbarSearchDropdown" class="navbar-search-dropdown" role="listbox" hidden></div>
-    </form>`;
-
-  const firstAction = container.querySelector(".cart-button, .portal-btn");
-  container.insertBefore(wrapper, anchor || firstAction || container.firstChild);
-
+function initializeSearch(wrapper) {
+  if (!wrapper || wrapper.dataset.navSearchReady === "true") return;
+  const form = wrapper.matches("form") ? wrapper : wrapper.querySelector("form");
+  if (!form) return;
+  const input = form.querySelector(".navbar-search-input");
+  const dropdown = form.querySelector(".navbar-search-dropdown");
+  if (!input || !dropdown) return;
+  wrapper.dataset.navSearchReady = "true";
   const toggle = wrapper.querySelector(".navbar-search-toggle");
-  const form = wrapper.querySelector(".navbar-search-form");
-  const input = wrapper.querySelector(".navbar-search-input");
-  const dropdown = wrapper.querySelector(".navbar-search-dropdown");
   let timer = null;
   let requestId = 0;
   let activeIndex = -1;
@@ -173,6 +158,30 @@ function initializeSearch(container, anchor = null) {
     dropdown.hidden = true;
     input.setAttribute("aria-expanded", "false");
     activeIndex = -1;
+  }
+
+  function showSearching() {
+    dropdown.innerHTML = `<div class="navbar-search-empty">Searching...</div>`;
+    dropdown.hidden = false;
+    input.setAttribute("aria-expanded", "true");
+  }
+
+  async function search(term, currentRequest) {
+    showSearching();
+    try {
+      const results = await searchSupabase(term);
+      if (currentRequest !== requestId) return [];
+      renderResults(dropdown, results, term);
+      input.setAttribute("aria-expanded", "true");
+      return [...dropdown.querySelectorAll(".navbar-search-result")];
+    } catch (error) {
+      if (currentRequest !== requestId) return [];
+      console.error("Search failed:", error);
+      dropdown.innerHTML = `<div class="navbar-search-empty">Search unavailable</div>`;
+      dropdown.hidden = false;
+      input.setAttribute("aria-expanded", "true");
+      return [];
+    }
   }
 
   function setActive(index) {
@@ -192,7 +201,7 @@ function initializeSearch(container, anchor = null) {
     input.focus();
   }
 
-  toggle.addEventListener("click", () => {
+  toggle?.addEventListener("click", () => {
     if (wrapper.classList.contains("open")) {
       wrapper.classList.remove("open");
       toggle.setAttribute("aria-expanded", "false");
@@ -208,20 +217,9 @@ function initializeSearch(container, anchor = null) {
     const currentRequest = ++requestId;
     closeDropdown();
     if (term.length < SEARCH_MIN) return;
+    showSearching();
     timer = window.setTimeout(async () => {
-      dropdown.innerHTML = `<div class="navbar-search-empty">Searching...</div>`;
-      dropdown.hidden = false;
-      input.setAttribute("aria-expanded", "true");
-      try {
-        const results = await searchSupabase(term);
-        if (currentRequest !== requestId) return;
-        renderResults(dropdown, results, term);
-      } catch (error) {
-        if (currentRequest !== requestId) return;
-        console.error("Navbar search failed:", error);
-        dropdown.innerHTML = `<div class="navbar-search-empty">Search unavailable</div>`;
-        dropdown.hidden = false;
-      }
+      await search(term, currentRequest);
     }, DEBOUNCE_MS);
   });
 
@@ -231,7 +229,7 @@ function initializeSearch(container, anchor = null) {
       event.preventDefault();
       closeDropdown();
       wrapper.classList.remove("open");
-      toggle.setAttribute("aria-expanded", "false");
+      toggle?.setAttribute("aria-expanded", "false");
       return;
     }
     if (event.key === "ArrowDown") {
@@ -250,40 +248,37 @@ function initializeSearch(container, anchor = null) {
     }
   });
 
-  form.addEventListener("submit", (event) => {
+  form.addEventListener("submit", async (event) => {
     event.preventDefault();
-    const first = dropdown.querySelector(".navbar-search-result");
-    if (first) first.click();
+    const term = input.value.trim();
+    if (term.length < SEARCH_MIN) {
+      dropdown.innerHTML = `<div class="navbar-search-empty">No results found</div>`;
+      dropdown.hidden = false;
+      input.setAttribute("aria-expanded", "true");
+      return;
+    }
+    window.clearTimeout(timer);
+    const currentRequest = ++requestId;
+    const links = await search(term, currentRequest);
+    if (links.length && currentRequest === requestId) {
+      window.location.href = links[0].href;
+    }
   });
 
   document.addEventListener("click", (event) => {
     if (!wrapper.contains(event.target)) {
       closeDropdown();
       wrapper.classList.remove("open");
-      toggle.setAttribute("aria-expanded", "false");
+      toggle?.setAttribute("aria-expanded", "false");
     }
   });
 }
 
-function removeExploreButton(container) {
-  container.querySelectorAll("a.btn-orange").forEach((link) => {
-    const text = link.textContent.trim().toLowerCase();
-    if (
-      text.includes("start exploring") ||
-      text.includes("browse vendors") ||
-      text.includes("explore paths")
-    ) {
-      link.remove();
-    }
-  });
-}
-
-document.querySelectorAll(".nav-actions").forEach((container) => {
-  removeExploreButton(container);
-  initializeSearch(container);
-});
-
-const authActions = document.querySelector(".auth-topbar-inner");
-if (authActions) {
-  initializeSearch(authActions, authActions.querySelector(".auth-home-link"));
+document.querySelectorAll(".navbar-search").forEach(initializeSearch);
+const homeSearchForm = document.getElementById("homeSearchForm");
+if (homeSearchForm) {
+  const dropdown = homeSearchForm.querySelector(".home-search-dropdown");
+  if (dropdown) {
+    initializeSearch(homeSearchForm);
+  }
 }
