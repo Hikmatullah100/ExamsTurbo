@@ -6,6 +6,7 @@ import { initExamReviews } from "./exam-reviews.js";
 import { initContactMessages } from "./contact-messages.js";
 import { initDashboard } from "./dashboard.js";
 import { initOrders } from "./orders.js";
+import { initAnnouncementsAdmin } from "./announcements-admin.js";
 import { initQuestionsAdmin } from "./admin-questions.js";
 
 const $ = (id) => document.getElementById(id);
@@ -19,7 +20,6 @@ const esc = (value) =>
 const BUCKET = "blog-covers";
 const MAX_IMAGE_BYTES = 2 * 1024 * 1024;
 const TOPICS = ["Study Tips", "Cloud", "Cybersecurity", "Career Advice"];
-const KINDS = ["info", "sale", "warning"];
 
 async function fetchAll(makeQuery) {
   const all = [];
@@ -186,46 +186,37 @@ const SECTIONS = [
     },
   },
   {
+    key: "blog_comments",
+    label: "Blog comments",
+    hint: "Approve comments before they appear under an article, or delete them.",
+    table: "blog_comments",
+    order: ["created_at", false],
+    canCreate: false,
+    cols: [["body", "Comment"], ["author_name", "Author"], ["post_slug", "Article"], ["is_approved", "Approved"], ["created_at", "Created"]],
+    quick: toggle("is_approved", "Approve", "Unapprove"),
+    fields: [
+      { name: "body", label: "Comment", type: "textarea", rows: 4, required: true },
+      { name: "is_approved", label: "Approved (visible to everyone)", type: "checkbox" },
+    ],
+  },
+  {
     key: "coupons",
     label: "Coupons",
-    hint: "Discount codes. Customers can only check their own code; the list is not public.",
+    hint: "Discount codes for checkout. A code works while it is active; disable it to stop it. The list is not public.",
     table: "coupons",
     order: ["created_at", false],
     canCreate: true,
-    cols: [["code", "Code"], ["discount_type", "Type"], ["discount_value", "Value"], ["min_order_amount", "Min order"], ["used_count", "Used"], ["max_uses", "Max uses"], ["expires_at", "Expires"], ["is_active", "Active"]],
+    cols: [["code", "Code"], ["percent", "Discount %"], ["description", "Note"], ["is_active", "Active"], ["created_at", "Created"]],
     quick: toggle("is_active", "Enable", "Disable"),
     fields: [
       { name: "code", label: "Code", type: "text", required: true, transform: "upper", hint: "Uppercase letters, numbers and dashes, 3 to 30 characters. For example EXAMS10." },
       { name: "description", label: "Description (internal note)", type: "text" },
-      { name: "discount_type", label: "Discount type", type: "select", options: ["percent", "fixed"], required: true },
-      { name: "discount_value", label: "Discount value", type: "number", required: true, hint: "For percent, 10 means 10%. For fixed, 5 means $5 off." },
-      { name: "min_order_amount", label: "Minimum order amount", type: "number", omitEmpty: true, hint: "Empty means no minimum (0)." },
-      { name: "max_uses", label: "Max uses", type: "number", hint: "Empty means unlimited." },
-      { name: "starts_at", label: "Starts at", type: "datetime" },
-      { name: "expires_at", label: "Expires at", type: "datetime" },
+      { name: "percent", label: "Discount (%)", type: "number", required: true, min: 1, max: 99, step: 1, hint: "Whole number from 1 to 99. For example 10 means 10% off the order." },
       { name: "is_active", label: "Active", type: "checkbox", default: true },
     ],
   },
-  {
-    key: "announcements",
-    label: "Announcements",
-    hint: "The bar at the top of the website. When one is active, it replaces the default bar text.",
-    table: "announcements",
-    order: ["sort_order", true],
-    canCreate: true,
-    cols: [["message", "Message"], ["kind", "Kind"], ["sort_order", "Order"], ["is_active", "Active"], ["starts_at", "Starts"], ["ends_at", "Ends"]],
-    quick: toggle("is_active", "Enable", "Disable"),
-    fields: [
-      { name: "message", label: "Message", type: "text", required: true, max: 200 },
-      { name: "kind", label: "Kind (color)", type: "select", options: KINDS },
-      { name: "link_text", label: "Link text", type: "text", hint: "For example Shop Now (optional)." },
-      { name: "link_url", label: "Link URL", type: "text", hint: "For example vendors.html or https://..." },
-      { name: "sort_order", label: "Order (lower number first)", type: "number", omitEmpty: true },
-      { name: "starts_at", label: "Starts at", type: "datetime" },
-      { name: "ends_at", label: "Ends at", type: "datetime" },
-      { name: "is_active", label: "Active", type: "checkbox", default: true },
-    ],
-  },
+  // Menu entry only: js/announcements-admin.js builds this screen
+  { key: "announcements", label: "Announcements" },
   {
     key: "sale_popups",
     label: "Sale popups",
@@ -297,6 +288,7 @@ const NAV_ICONS = {
   community_posts: "fa-comments",
   community_replies: "fa-reply",
   blog_posts: "fa-pen-nib",
+  blog_comments: "fa-comment-dots",
   coupons: "fa-ticket",
   announcements: "fa-bullhorn",
   sale_popups: "fa-percent",
@@ -309,6 +301,7 @@ const examContent = initExamContent({ sb, bucket: BUCKET });
 const examReviews = initExamReviews({ sb });
 const contactMessages = initContactMessages({ sb });
 const orders = initOrders({ sb });
+const announcements = initAnnouncementsAdmin({ sb });
 const dashboard = initDashboard({ sb, go: (key) => selectSection(key) });
 
 /* ---------------- helpers ---------------- */
@@ -639,6 +632,9 @@ async function selectSection(key) {
   if (activeKey === "exam_content" && key !== "exam_content" && !examContent.canLeave()) {
     return; // stay on the editor (unsaved changes)
   }
+  if (activeKey === "announcements" && key !== "announcements" && !announcements.canLeave()) {
+    return;
+  }
   activeKey = key;
   document
     .querySelectorAll("#adminNav [data-section]")
@@ -648,6 +644,7 @@ async function selectSection(key) {
   $("viewEngineAccess").hidden = true;
   $("viewBulkPrice").hidden = true;
   $("viewUpdateDate").hidden = true;
+  announcements.close();
 
   if (key === "bulk_price") {
     $("viewSection").hidden = true;
@@ -777,6 +774,11 @@ async function selectSection(key) {
   contactMessages.close();
   dashboard.close();
   orders.close();
+  if (key === "announcements") {
+    $("viewSection").hidden = true;
+    await announcements.open();
+    return;
+  }
   $("viewSection").hidden = false;
   section = SECTIONS.find((s) => s.key === key) || SECTIONS[0];
   $("sectionTitle").textContent = section.label;
@@ -863,7 +865,7 @@ function initEngineAccess() {
       return;
     }
     $("engineAccessEmail").value = "";
-    $("engineAccessMessage").textContent = "3-month access granted.";
+    $("engineAccessMessage").textContent = "3-month access granted. The customer logs in with this email and presses Start Test Engine at www.examsturbo.com/dashboard/";
     await loadEngineAccess();
   });
 
@@ -998,8 +1000,10 @@ $("tableBody").addEventListener("click", async (event) => {
 
   if (button.dataset.quick !== undefined) {
     const quick = section.quick[Number(button.dataset.quick)];
-    const { error } = await sb.from(section.table).update(quick.patch).eq("id", row.id);
+    const { data, error } = await sb.from(section.table).update(quick.patch).eq("id", row.id).select("id");
     if (error) return notice(`Update failed: ${error.message}`);
+    // The database reports no error when its rules block an update, so check the result.
+    if (!data?.length) return notice("The change was not saved. Log out, log in as admin and try again.");
     return loadRows();
   }
 });
@@ -1062,7 +1066,7 @@ function fieldHTML(f, value, ctx) {
         .join("")}</select>${hint}</div>`;
     }
     case "number":
-      return `<div class="mb-3">${label}<input class="form-control" id="${id}" type="number" step="any" ${f.min !== undefined ? `min="${f.min}"` : ""} value="${esc(v)}" ${req}>${hint}</div>`;
+      return `<div class="mb-3">${label}<input class="form-control" id="${id}" type="number" step="${f.step ?? "any"}" ${f.min !== undefined ? `min="${f.min}"` : ""} ${f.type === "number" && f.max !== undefined ? `max="${f.max}"` : ""} value="${esc(v)}" ${req}>${hint}</div>`;
     case "datetime":
       return `<div class="mb-3">${label}<input class="form-control" id="${id}" type="datetime-local" value="${esc(toLocalInput(value))}" ${req}>${hint}</div>`;
     case "array":

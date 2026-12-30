@@ -57,6 +57,10 @@ a {
   font-weight: 800;
   letter-spacing: 1px;
 }
+/* Hidden until js/announcement.js finds an enabled announcement */
+.promo-bar:not(.ann-bar) {
+  display: none;
+}
 .promo-inner {
   min-height: 36px;
   display: flex;

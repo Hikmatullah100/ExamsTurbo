@@ -1,6 +1,7 @@
 // Blog: posts Supabase (blog_posts table) se aate hain.
-// /blog/ par list + category filter, blog-post.html par poora article.
+// /blog/ par list + category filter, /blog/<slug> par poora article (vercel.json isay blog-post.html se dikhata hai).
 import { supabaseClient as sb } from "./supabase.js";
+import { mountEngagement } from "./blog-engagement.js";
 
 const esc = (value) =>
   String(value ?? "").replace(
@@ -94,6 +95,19 @@ function sanitizePostContent(value) {
   return template.innerHTML;
 }
 
+const articlePath = (slug) => `/blog/${encodeURIComponent(slug)}`;
+
+// /blog/<slug>, or the older /blog-post.html?slug=<slug> links
+function requestedSlug() {
+  const match = window.location.pathname.match(/^\/blog\/([^/]+)\/?$/);
+  if (!match) return new URLSearchParams(window.location.search).get("slug");
+  try {
+    return decodeURIComponent(match[1]);
+  } catch {
+    return null;
+  }
+}
+
 /* ---------------- LIST PAGE ---------------- */
 async function initList() {
   const grid = document.getElementById("blogGrid");
@@ -120,7 +134,7 @@ async function initList() {
       ? shown
           .map(
             (p) => `
-        <a class="blogx-card" href="/blog-post.html?slug=${encodeURIComponent(p.slug)}" aria-label="Read ${esc(p.title)}">
+        <a class="blogx-card" href="${esc(articlePath(p.slug))}" aria-label="Read ${esc(p.title)}">
           <div class="blogx-cover">${coverHTML(p)}<span class="blogx-tag">${esc(p.category)}</span></div>
           <div class="blogx-body">
             <h3>${esc(p.title)}</h3>
@@ -176,7 +190,7 @@ async function initPost() {
   const root = document.getElementById("postContent");
   if (!root) return;
 
-  const slug = new URLSearchParams(window.location.search).get("slug");
+  const slug = requestedSlug();
   const notFound = () => {
     document.title = "Article Not Found | ExamsTurbo";
     root.innerHTML = `
@@ -202,6 +216,16 @@ async function initPost() {
   }
   if (!post) return notFound();
 
+  // Older links keep working, but the address bar and search engines get the clean URL.
+  const path = articlePath(post.slug);
+  if (window.location.pathname !== path) {
+    window.history.replaceState(null, "", path + window.location.hash);
+  }
+  const canonical = document.createElement("link");
+  canonical.rel = "canonical";
+  canonical.href = `https://www.examsturbo.com${path}`;
+  document.head.append(canonical);
+
   document.title = `${post.title} | ExamsTurbo`;
   const description = document.querySelector('meta[name="description"]');
   if (description) description.content = post.excerpt;
@@ -226,6 +250,9 @@ async function initPost() {
     ${coverImage ? `<img class="blogx-article-cover" src="${esc(coverImage)}" alt="${esc(post.title)}" decoding="async">` : ""}
     <div class="blogx-article-body">${content}</div>
     <p class="blogx-disclaimer">Articles are general guidance; verify program specifics with official providers.</p>`;
+  mountEngagement(root, post).catch((engageError) =>
+    console.error("Blog engagement failed:", engageError),
+  );
 }
 
 initList();

@@ -124,6 +124,12 @@
     }
   });
 
+  import("/js/announcement.js")
+    .then(({ initAnnouncement }) => initAnnouncement())
+    .catch((error) => {
+      console.error("Announcement could not be loaded:", error);
+    });
+
   import("/js/navbar.js")
     .then(({ initNavbar }) => {
       initNavbar();

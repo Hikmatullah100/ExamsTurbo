@@ -47,6 +47,8 @@
       .account-table th, .account-table td { padding: 11px 9px; border-bottom: 1px solid rgba(255,255,255,.1); text-align: left; vertical-align: top; }
       .account-table th { color: var(--orange-light); font-size: 12px; }
       .account-table tbody tr:last-child td { border-bottom: 0; }
+      .account-access-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 16px; padding: 14px 0; border-bottom: 1px solid rgba(255,255,255,.1); }
+      .account-access-row:last-child { border-bottom: 0; padding-bottom: 0; }
       .account-empty { padding: 24px 16px; border: 1px dashed rgba(255,154,46,.42); border-radius: 9px; color: var(--secondary-text); text-align: center; }
       .account-empty i { display: block; margin-bottom: 8px; color: var(--orange-light); font-size: 22px; }
       .account-empty p { margin: 5px 0 14px; }
@@ -184,6 +186,17 @@
             </form>
           </section>
 
+          <section id="engineAccessSection" class="account-panel" aria-labelledby="engineAccessTitle" hidden>
+            <div class="account-section-heading">
+              <div>
+                <h2 id="engineAccessTitle">My Test Engine</h2>
+                <p>Press Start to practice with full access until the expiry date.</p>
+              </div>
+            </div>
+            <p id="engineAccessMessage" class="account-status" role="status" aria-live="polite"></p>
+            <div id="engineAccessList"></div>
+          </section>
+
           <section class="account-panel" aria-labelledby="purchasesTitle">
             <div class="account-section-heading">
               <div>
@@ -205,22 +218,6 @@
                   <tr><th>Exam</th><th>Code</th><th>Product</th><th>Purchase date</th><th>Price</th><th>Order number</th><th>Access expiry</th></tr>
                 </thead>
                 <tbody id="purchasedRows"></tbody>
-              </table>
-            </div>
-          </section>
-
-          <section id="manualAccessSection" class="account-panel" aria-labelledby="manualAccessTitle" hidden>
-            <div class="account-section-heading">
-              <div>
-                <h2 id="manualAccessTitle">Admin-granted Access</h2>
-                <p>Exams your account can access by manual approval.</p>
-              </div>
-            </div>
-            <p id="manualAccessMessage" class="account-status" role="status" aria-live="polite"></p>
-            <div class="account-table-wrap">
-              <table class="account-table">
-                <thead><tr><th>Exam</th><th>Code</th><th>Granted</th><th>Access expiry</th></tr></thead>
-                <tbody id="manualAccessRows"></tbody>
               </table>
             </div>
           </section>

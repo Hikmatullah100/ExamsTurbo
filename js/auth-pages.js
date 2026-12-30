@@ -11,9 +11,10 @@ import { setRememberSession, supabaseClient } from "./supabase.js";
 
 const page = document.body.dataset.authPage;
 
-// Login ke baad sirf checkout.html par wapas bhejte hain, aur kisi page par nahi.
+// Login ke baad sirf checkout.html ya blog article par wapas bhejte hain, aur kisi page par nahi.
 function getNextPath() {
   const next = new URLSearchParams(window.location.search).get("next");
+  if (/^blog\/[a-z0-9_%-]+$/i.test(next || "")) return `../${next}`;
   return next === "checkout.html" ? "../checkout.html" : "../dashboard/";
 }
 
@@ -323,18 +324,12 @@ async function loadDashboardRecords(user) {
   const purchasedWrap = document.getElementById("purchasedTableWrap");
   const purchasedRows = document.getElementById("purchasedRows");
   const purchaseCount = document.getElementById("purchaseCount");
-  const manualSection = document.getElementById("manualAccessSection");
-  const manualMessage = document.getElementById("manualAccessMessage");
-  const manualRows = document.getElementById("manualAccessRows");
 
   purchasedMessage.textContent = "Loading your purchases...";
   purchasedEmpty.hidden = true;
   purchasedWrap.hidden = true;
   purchasedRows.replaceChildren();
   purchaseCount.textContent = "0 exams";
-  manualSection.hidden = true;
-  manualRows.replaceChildren();
-  manualMessage.textContent = "";
 
   const [ordersResult, accessResult] = await Promise.all([
     supabaseClient
@@ -399,41 +394,74 @@ async function loadDashboardRecords(user) {
     }
   }
 
-  if (accessResult.error) {
-    manualSection.hidden = false;
-    manualMessage.textContent = "Admin-granted access could not be loaded. Please try again later.";
-    console.error("Dashboard engine access could not be loaded:", accessResult.error);
+  await renderEngineAccess(accessResult);
+}
+
+// Every exam this account can open in the Test Engine: bought or granted by an admin.
+async function renderEngineAccess({ data, error }) {
+  const section = document.getElementById("engineAccessSection");
+  const message = document.getElementById("engineAccessMessage");
+  const list = document.getElementById("engineAccessList");
+  list.replaceChildren();
+  message.textContent = "";
+  if (error) {
+    section.hidden = false;
+    message.textContent = "Your Test Engine access could not be loaded. Please try again later.";
+    console.error("Dashboard engine access could not be loaded:", error);
     return;
   }
 
-  const manualEntries = accessEntries.filter((entry) => entry.order_ref === "manual");
-  if (!manualEntries.length) return;
-
-  manualSection.hidden = false;
-  const examIds = [...new Set(manualEntries.map((entry) => entry.exam_id).filter(Boolean))];
-  let examsById = new Map();
-  if (examIds.length) {
-    const { data: exams, error } = await supabaseClient
-      .from("exams")
-      .select("id,name,exam_code")
-      .in("id", examIds);
-    if (error) {
-      manualMessage.textContent = "Some exam details could not be loaded; exam IDs are shown instead.";
-      console.error("Dashboard manual-access exam details could not be loaded:", error);
-    } else {
-      examsById = new Map((exams || []).map((exam) => [exam.id, exam]));
-    }
-  }
-
-  manualEntries.forEach((entry) => {
-    const exam = examsById.get(entry.exam_id);
-    addTableRow(manualRows, [
-      exam?.name || entry.exam_id,
-      exam?.exam_code,
-      formatAccountDate(entry.starts_at),
-      formatAccountDate(entry.expires_at),
-    ]);
+  // Revoked rows end at their start time. Keep the longest access for each exam.
+  const latest = new Map();
+  (data || []).forEach((entry) => {
+    const ends = new Date(entry.expires_at);
+    if (!entry.exam_id || ends <= new Date(entry.starts_at)) return;
+    const current = latest.get(entry.exam_id);
+    if (!current || ends > new Date(current.expires_at)) latest.set(entry.exam_id, entry);
   });
+  section.hidden = !latest.size;
+  if (!latest.size) return;
+
+  const { data: exams, error: examsError } = await supabaseClient
+    .from("exams")
+    .select("id,name,exam_code")
+    .in("id", [...latest.keys()]);
+  if (examsError) console.error("Dashboard exam details could not be loaded:", examsError);
+  const examsById = new Map((exams || []).map((exam) => [exam.id, exam]));
+
+  const now = Date.now();
+  [...latest.values()]
+    .sort((left, right) => new Date(right.expires_at) - new Date(left.expires_at))
+    .forEach((entry) => {
+      const exam = examsById.get(entry.exam_id);
+      const daysLeft = Math.ceil((new Date(entry.expires_at) - now) / 86400000);
+      const active = daysLeft > 0;
+
+      const row = document.createElement("div");
+      row.className = "account-access-row";
+      const details = document.createElement("div");
+      const name = document.createElement("strong");
+      name.textContent = [exam?.exam_code, exam?.name || entry.exam_id].filter(Boolean).join(": ");
+      const status = document.createElement("div");
+      status.className = "account-status";
+      status.textContent = active
+        ? `Access until ${formatAccountDate(entry.expires_at)} (${daysLeft} ${daysLeft === 1 ? "day" : "days"} left)`
+        : `Access expired on ${formatAccountDate(entry.expires_at)}`;
+      details.append(name, status);
+      row.append(details);
+
+      if (active) {
+        const start = document.createElement("a");
+        start.className = "btn btn-orange btn-sm";
+        start.href = `/engine/?exam=${encodeURIComponent(entry.exam_id)}`;
+        start.target = "_blank";
+        // "opener" carries a session-only login (Remember me off) into the new tab.
+        start.rel = "opener";
+        start.textContent = "Start Test Engine";
+        row.append(start);
+      }
+      list.append(row);
+    });
 }
 
 async function initDashboard() {

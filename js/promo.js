@@ -1,6 +1,6 @@
-// Announcement bar + Sale popup (Supabase: announcements, sale_popups)
-// Agar database se kuch na aaye ya error ho, to purani HTML wali patti waisi hi rehti hai.
+// Sale popup (Supabase: sale_popups). Announcement bar: js/announcement.js
 import { supabaseClient as sb } from "./supabase.js";
+import { isLive } from "./announcement.js";
 
 const POPUP_KEY_PREFIX = "examsturbo_popup_";
 
@@ -26,9 +26,6 @@ function injectStyles() {
   const style = document.createElement("style");
   style.id = "promoStyles";
   style.textContent = `
-    .promo-bar[data-kind="sale"] { background: linear-gradient(90deg, #a83f00, #ff7a00) !important; }
-    .promo-bar[data-kind="warning"] { background: #7a5b00 !important; }
-    .promo-bar a.promo-code { text-decoration: none; color: inherit; }
     .et-popup-backdrop {
       position: fixed; inset: 0; z-index: 3000;
       display: grid; place-items: center; padding: 18px;
@@ -62,55 +59,6 @@ function injectStyles() {
     .et-popup-cta { display: inline-block; text-decoration: none; }
   `;
   document.head.appendChild(style);
-}
-
-/* ---------- announcement bar ---------- */
-function showAnnouncement(bar, announcement) {
-  const inner = bar.querySelector(".promo-inner");
-  if (!inner) return;
-  bar.dataset.kind = announcement.kind || "info";
-  inner.replaceChildren();
-
-  const message = document.createElement("span");
-  const icon = document.createElement("i");
-  icon.className = "fa-solid fa-bolt";
-  message.append(icon, " ", announcement.message);
-  inner.append(message);
-
-  const url = safeUrl(announcement.link_url);
-  if (url && announcement.link_text) {
-    const link = document.createElement("a");
-    link.className = "promo-code";
-    link.href = url;
-    const strong = document.createElement("strong");
-    strong.textContent = announcement.link_text;
-    link.append(strong);
-    inner.append(link);
-  }
-}
-
-async function initAnnouncements() {
-  const bar = document.querySelector(".promo-bar");
-  if (!bar) return;
-  const { data, error } = await sb
-    .from("announcements")
-    .select("message,link_text,link_url,kind,sort_order,created_at")
-    .order("sort_order", { ascending: true })
-    .order("created_at", { ascending: false });
-  if (error) {
-    console.warn("Announcements load failed, keeping static bar:", error);
-    return;
-  }
-  if (!data || !data.length) return; // koi active announcement nahi: purani patti rahe
-
-  let index = 0;
-  showAnnouncement(bar, data[0]);
-  if (data.length > 1) {
-    setInterval(() => {
-      index = (index + 1) % data.length;
-      showAnnouncement(bar, data[index]);
-    }, 6000);
-  }
 }
 
 /* ---------- sale popup ---------- */
@@ -258,8 +206,9 @@ async function initPopup() {
   const { data, error } = await sb
     .from("sale_popups")
     .select(
-      "id,title,body,image_url,button_text,button_url,coupon_code,delay_seconds,show_again_after_days,pages,created_at",
+      "id,title,body,image_url,button_text,button_url,coupon_code,delay_seconds,show_again_after_days,pages,is_active,starts_at,ends_at,created_at",
     )
+    .eq("is_active", true)
     .order("created_at", { ascending: false });
   if (error) {
     console.warn("Sale popup load failed:", error);
@@ -268,6 +217,7 @@ async function initPopup() {
   const here = pageKey();
   const popup = (data || []).find(
     (item) =>
+      isLive(item) && // admins can read disabled rows too, so check here
       (!item.pages || !item.pages.length || item.pages.includes(here)) &&
       !wasShownRecently(item),
   );
@@ -277,5 +227,4 @@ async function initPopup() {
 
 /* ---------- start ---------- */
 injectStyles();
-initAnnouncements();
 initPopup();

@@ -84,7 +84,8 @@ export function initNavbar() {
     const linkPath = normalizePath(new URL(link.href, window.location.href).pathname);
     const active =
       linkPath === currentPath ||
-      (linkPath === "/vendors" && currentPath.startsWith("/vendors/"));
+      (linkPath === "/vendors" && currentPath.startsWith("/vendors/")) ||
+      (linkPath === "/blog" && currentPath.startsWith("/blog/"));
     link.classList.toggle("active", active);
     if (active) {
       link.setAttribute("aria-current", "page");

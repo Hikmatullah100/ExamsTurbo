@@ -210,6 +210,15 @@
   font-size: 15px;
 }
 
+.blogx-engage { margin-top: 26px; }
+.blogx-engage h2 { font-size: 24px; font-weight: 800; margin: 26px 0 14px; scroll-margin-top: 100px; }
+.blogx-engage-bar { display: flex; flex-wrap: wrap; gap: 10px; }
+.blogx-stat:hover { border-color: var(--glass, rgba(255, 255, 255, 0.12)); color: var(--secondary-text, #9fb3c8); }
+.blogx-engage-note,
+.blogx-engage-login { color: var(--secondary-text, #9fb3c8); font-size: 15px; margin: 10px 0; }
+.blogx-engage .reply-item p { white-space: pre-line; overflow-wrap: anywhere; }
+.blogx-engage .reply-item .blogx-pending { color: var(--orange-light, #ff9a2e); }
+
 @media (max-width: 991px) {
   .blogx-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }

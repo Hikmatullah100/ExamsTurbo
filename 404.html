@@ -17,6 +17,13 @@
       const SUPABASE_URL = "https://zfmjphrmmomqetwybnvf.supabase.co";
       const SUPABASE_KEY = "sb_publishable_3E-kU_72T0qqWQ7bFEyTaQ_NHKqGCzK";
 
+      // Fallback if the host does not map /blog/<slug> to the article page.
+      const blogPost = window.location.pathname.match(/^\/blog\/([^/]+)\/?$/);
+      if (blogPost) {
+        window.location.replace(`/blog-post.html?slug=${blogPost[1]}`);
+        return;
+      }
+
       const vendorOnly = window.location.pathname.match(
         /^\/vendors\/([a-z0-9-]+)\/?$/i,
       );
