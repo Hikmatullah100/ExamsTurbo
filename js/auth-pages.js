@@ -325,7 +325,8 @@ async function loadDashboardRecords(user) {
   const purchasedRows = document.getElementById("purchasedRows");
   const purchaseCount = document.getElementById("purchaseCount");
 
-  purchasedMessage.textContent = "Loading your purchases...";
+  purchasedMessage.innerHTML =
+    '<span class="sk sk-line" style="width:90%"></span><span class="sk sk-line" style="width:75%"></span><span class="sk sk-line" style="width:82%"></span>';
   purchasedEmpty.hidden = true;
   purchasedWrap.hidden = true;
   purchasedRows.replaceChildren();
@@ -453,7 +454,7 @@ async function renderEngineAccess({ data, error }) {
       if (active) {
         const start = document.createElement("a");
         start.className = "btn btn-orange btn-sm";
-        start.href = `/engine/?exam=${encodeURIComponent(entry.exam_id)}`;
+        start.href = `/engine/${encodeURIComponent(entry.exam_id)}`;
         start.target = "_blank";
         // "opener" carries a session-only login (Remember me off) into the new tab.
         start.rel = "opener";
@@ -671,3 +672,6 @@ if (page === "login") {
 } else if (page === "dashboard") {
   initDashboard();
 }
+
+const footerYear = document.getElementById("currentYear");
+if (footerYear) footerYear.textContent = new Date().getFullYear();

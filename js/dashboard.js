@@ -11,7 +11,7 @@ const esc = (value) =>
 const STATS = [
   { id: "ordersAll", label: "Total Orders", sub: "All recorded orders", table: "orders", go: "orders", icon: "fa-bag-shopping" },
   { id: "ordersPaid", label: "Paid Orders", sub: "Successfully paid", table: "orders", eq: ["status", "paid"], go: "orders", icon: "fa-circle-check" },
-  { id: "ordersPending", label: "Pending Orders", sub: "Awaiting payment", table: "orders", eq: ["status", "pending"], go: "orders", icon: "fa-clock", warn: true },
+  { id: "ordersPending", label: "Pending Orders", sub: "Awaiting payment", table: "orders", eq: ["status", "created"], go: "orders", icon: "fa-clock", warn: true },
   { id: "exams", label: "Total Exams", sub: "Exams in your catalog", table: "exams", go: "exams", icon: "fa-graduation-cap" },
   { id: "vendors", label: "Total Vendors", sub: "Vendors listed", table: "vendors", go: "vendors", icon: "fa-building" },
   { id: "certs", label: "Certifications", sub: "Across all vendors", table: "certifications", go: "vendors", icon: "fa-certificate" },

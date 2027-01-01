@@ -3,7 +3,7 @@
 
 const FILTERS = [
   ["paid", "Paid"],
-  ["pending", "Pending"],
+  ["created", "Pending"],
   ["failed", "Failed"],
   ["refunded", "Refunded"],
   ["all", "All"],
@@ -14,7 +14,12 @@ const esc = (value) =>
     /[&<>"']/g,
     (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c],
   );
-const money = (n, cur = "USD") => `${cur === "USD" ? "$" : cur + " "}${Number(n || 0).toFixed(2)}`;
+// Amounts are stored in cents.
+const money = (cents, cur = "USD") =>
+  `${cur === "USD" ? "$" : `${cur} `}${(Number(cents || 0) / 100).toFixed(2)}`;
+// The same number the customer sees in "My Profile" and that is in the invoice email.
+const orderNumber = (id) => `#${String(id).slice(0, 8).toUpperCase()}`;
+const PRODUCTS = { pdf: "PDF", engine: "Exam Simulator", bundle: "PDF + Exam Simulator" };
 
 export function initOrders({ sb }) {
   const root = document.getElementById("viewOrders");
@@ -50,33 +55,42 @@ export function initOrders({ sb }) {
   const badge = (s) =>
     ({
       paid: `<span class="badge text-bg-success">Paid</span>`,
-      pending: `<span class="badge text-bg-warning">Pending</span>`,
+      created: `<span class="badge text-bg-warning">Pending</span>`,
       failed: `<span class="badge text-bg-danger">Failed</span>`,
       refunded: `<span class="badge text-bg-secondary">Refunded</span>`,
     })[s] || esc(s);
 
+  const detail = (label, value) =>
+    value ? `<div class="small text-secondary">${label}: ${esc(value)}</div>` : "";
+
   function card(o) {
+    const number = orderNumber(o.id);
+    const email = o.customer?.customer_email || o.payer_email || "";
     const items = (o.order_items || [])
-      .map((i) => `<li>${esc(i.exam_name)}${i.vendor_name ? ` <span class="text-secondary">(${esc(i.vendor_name)})</span>` : ""} × ${i.quantity} — ${money(i.unit_price * i.quantity, o.currency)}</li>`)
+      .map((i) => `<li>${esc(i.exam_name)}${i.exam_code ? ` <span class="text-secondary">(${esc(i.exam_code)})</span>` : ""} · ${esc(PRODUCTS[i.product_type] || i.product_type)} — ${money(i.unit_price_cents, o.currency)}</li>`)
       .join("");
-    const mailto = `mailto:${encodeURIComponent(o.customer_email).replace(/%40/g, "@")}?subject=${encodeURIComponent("Your ExamsTurbo order " + o.order_number)}`;
+    const mailto = `mailto:${encodeURIComponent(email).replace(/%40/g, "@")}?subject=${encodeURIComponent(`Your ExamsTurbo order ${number}`)}`;
+    const unpaid = o.status === "created" || o.status === "failed";
     return `
       <div class="ec-item mb-3" data-o-id="${esc(o.id)}">
         <div class="d-flex justify-content-between align-items-start flex-wrap gap-2 mb-2">
           <div>
-            <strong>${esc(o.order_number)}</strong>
-            <span class="text-secondary small"> · ${esc(new Date(o.created_at).toLocaleString())}</span>
-            <div class="small"><a href="${esc(mailto)}">${esc(o.customer_email)}</a>${o.payer_email && o.payer_email !== o.customer_email ? ` · PayPal: ${esc(o.payer_email)}` : ""}</div>
+            <strong>${esc(number)}</strong>
+            <span class="text-secondary small"> · ${esc(new Date(o.paid_at || o.created_at).toLocaleString())}</span>
+            <div class="small">${o.customer?.customer_name ? `${esc(o.customer.customer_name)} · ` : ""}${email ? `<a href="${esc(mailto)}">${esc(email)}</a>` : "Customer email not available"}</div>
           </div>
-          <div class="text-end">${badge(o.status)}<div class="fw-bold mt-1">${money(o.total, o.currency)}</div></div>
+          <div class="text-end">${badge(o.status)}<div class="fw-bold mt-1">${money(o.total_cents, o.currency)}</div></div>
         </div>
         <ul class="small mb-2">${items || "<li>No items</li>"}</ul>
-        ${o.paypal_capture_id ? `<div class="small text-secondary mb-2">PayPal capture: ${esc(o.paypal_capture_id)}</div>` : ""}
-        <div class="d-flex flex-wrap gap-2">
-          <a class="btn btn-sm btn-success" href="${esc(mailto)}">Email customer</a>
+        ${o.discount_cents > 0 ? detail("Discount", `-${money(o.discount_cents, o.currency)}${o.coupon ? ` (${o.coupon})` : ""}`) : ""}
+        ${detail("PayPal email", o.payer_email)}
+        ${detail("PayPal transaction ID", o.paypal_capture_id)}
+        ${detail("PayPal order ID", o.paypal_order_id)}
+        <div class="d-flex flex-wrap gap-2 mt-2">
+          ${email ? `<a class="btn btn-sm btn-success" href="${esc(mailto)}">Email customer</a>` : ""}
           ${o.status === "paid" ? `<button type="button" class="btn btn-sm btn-outline-warning" data-o-status="refunded">Mark refunded</button>` : ""}
-          ${o.status !== "paid" ? `<button type="button" class="btn btn-sm btn-outline-light" data-o-status="paid">Mark paid</button>` : ""}
-          <button type="button" class="btn btn-sm btn-outline-danger ms-auto" data-o-delete>Delete</button>
+          ${unpaid ? `<button type="button" class="btn btn-sm btn-outline-light" data-o-status="paid">Mark paid</button>
+          <button type="button" class="btn btn-sm btn-outline-danger ms-auto" data-o-delete>Delete</button>` : ""}
         </div>
       </div>`;
   }
@@ -91,17 +105,30 @@ export function initOrders({ sb }) {
       console.error("Orders load failed:", error);
       return feedback(`Could not load orders: ${error.message}`);
     }
-    $("[data-o-list]").innerHTML = (data || []).length
-      ? data.map(card).join("")
-      : `<div class="ec-empty">No ${filter === "all" ? "" : filter + " "}orders yet.</div>`;
-    feedback("");
+    const orders = data || [];
+    let customersMissing = false;
+    if (orders.length) {
+      // The account email is not stored on the order; see sql/23-admin-orders.sql.
+      const customers = await sb.rpc("admin_order_customers", { p_order_ids: orders.map((o) => o.id) });
+      customersMissing = Boolean(customers.error);
+      if (customers.error) console.error("Order customers load failed:", customers.error);
+      const byOrder = new Map((customers.data || []).map((c) => [c.order_id, c]));
+      orders.forEach((o) => (o.customer = byOrder.get(o.id)));
+    }
+    const label = FILTERS.find(([key]) => key === filter)[1].toLowerCase();
+    $("[data-o-list]").innerHTML = orders.length
+      ? orders.map(card).join("")
+      : `<div class="ec-empty">No ${filter === "all" ? "" : `${label} `}orders yet.</div>`;
+    feedback(customersMissing ? "Customer account emails could not be loaded." : "");
   }
 
   async function setStatus(id, status) {
-    if (status === "paid" && !confirm("Mark this order as paid manually? Do this only if you confirmed the payment in PayPal.")) return;
-    const patch = { status };
-    if (status === "paid") patch.paid_at = new Date().toISOString();
-    const { error } = await sb.from("orders").update(patch).eq("id", id);
+    const question =
+      status === "paid"
+        ? "Mark this order as paid manually? Do this only if you confirmed the payment in PayPal. Exam Simulator access starts now."
+        : "Mark this order as refunded? This does not send money back, so refund it in PayPal first. The customer loses access to this purchase.";
+    if (!confirm(question)) return;
+    const { error } = await sb.rpc("admin_set_order_status", { p_order_id: id, p_status: status });
     if (error) return feedback(`Could not update: ${error.message}`);
     await load();
     feedback("Order updated.", true);
@@ -109,7 +136,7 @@ export function initOrders({ sb }) {
 
   async function remove(id) {
     if (!confirm("Delete this order permanently?")) return;
-    const { error } = await sb.from("orders").delete().eq("id", id);
+    const { error } = await sb.rpc("admin_delete_order", { p_order_id: id });
     if (error) return feedback(`Could not delete: ${error.message}`);
     await load();
     feedback("Order deleted.", true);

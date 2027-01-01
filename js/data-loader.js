@@ -29,7 +29,11 @@ function toVendor(row) {
     sortName: row.sort_name || undefined,
     officialUrl: row.official_url,
     libraryUrl: row.official_url,
-    logoUrl: rootAssetUrl(row.logo_url),
+    // No logo set in the admin panel: use the bundled file named after the vendor id.
+    logoUrl: rootAssetUrl(
+      row.logo_url,
+      `/assets/vendor-logos/${encodeURIComponent(row.id)}.webp`,
+    ),
     logoText: row.logo_text,
     category: (row.categories && row.categories[0]) || "Vendor Directory",
     categories: row.categories || [],

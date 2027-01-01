@@ -1,0 +1,84 @@
+name: Deploy to hosting
+
+# Uploads the website to the Namecheap hosting after every push to main.
+# Needs these repository secrets: FTP_SERVER, FTP_USERNAME, FTP_PASSWORD.
+# NOTIFY_SECRET turns on the emails of notify.php (see sql/22-email-notifications.sql).
+# The FTP account must open directly in public_html.
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: hosting
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    env:
+      FTP_SERVER: ${{ secrets.FTP_SERVER }}
+    steps:
+      - name: Check out repository
+        if: env.FTP_SERVER != ''
+        uses: actions/checkout@v4
+
+      - name: Collect the website files
+        if: env.FTP_SERVER != ''
+        env:
+          NOTIFY_SECRET: ${{ secrets.NOTIFY_SECRET }}
+        run: |
+          mkdir -p _site
+          rsync -a \
+            --exclude='/_site/' \
+            --exclude='.git/' \
+            --exclude='.gitignore' \
+            --exclude='/.github/' \
+            --exclude='/.vscode/' \
+            --exclude='/node_modules/' \
+            --exclude='/scripts/' \
+            --exclude='/sql/' \
+            --exclude='/supabase/' \
+            --exclude='.env*' \
+            --exclude='/CNAME' \
+            --exclude='/README.md' \
+            --exclude='/middleware.ts' \
+            --exclude='/vercel.json' \
+            --exclude='/package.json' \
+            --exclude='/package-lock.json' \
+            --exclude='/project-structure.txt' \
+            --exclude='/restore-info.txt' \
+            --exclude='/vendor-*audit-result.json' \
+            --exclude='/exam-pages-manifest.json' \
+            ./ _site/
+          test -f _site/index.html
+          test -f _site/.htaccess
+          test -f _site/exam-meta.php
+          if [ -n "$NOTIFY_SECRET" ]; then
+            [[ "$NOTIFY_SECRET" =~ ^[a-f0-9]{64}$ ]] || { echo "::error::NOTIFY_SECRET is not copied correctly."; exit 1; }
+            printf "<?php return '%s';\n" "$NOTIFY_SECRET" > _site/notify-secret.php
+          fi
+
+      - name: Upload changed files
+        if: env.FTP_SERVER != ''
+        # v4.3.6, pinned to its commit because it receives the FTP password.
+        uses: SamKirkland/FTP-Deploy-Action@a51268f67f6605236975928ae28b0f7e9971d50a
+        with:
+          server: ${{ secrets.FTP_SERVER }}
+          username: ${{ secrets.FTP_USERNAME }}
+          password: ${{ secrets.FTP_PASSWORD }}
+          protocol: ftps
+          # Checks the server's certificate, so FTP_SERVER must be the server name, not an IP.
+          security: strict
+          local-dir: ./_site/
+          server-dir: ./
+          timeout: 120000
+
+      - name: Hosting is not connected yet
+        if: env.FTP_SERVER == ''
+        run: echo "::notice::FTP secrets are not set, so nothing was uploaded."

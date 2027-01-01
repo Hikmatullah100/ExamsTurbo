@@ -4,8 +4,8 @@ import { supabaseClient as sb } from "./supabase.js";
 import { initExamContent } from "./exam-content.js";
 import { initExamReviews } from "./exam-reviews.js";
 import { initContactMessages } from "./contact-messages.js";
-import { initDashboard } from "./dashboard.js";
-import { initOrders } from "./orders.js";
+import { initDashboard } from "./dashboard.js?v=20270102";
+import { initOrders } from "./orders.js?v=20270102";
 import { initAnnouncementsAdmin } from "./announcements-admin.js";
 import { initQuestionsAdmin } from "./admin-questions.js";
 
@@ -19,7 +19,7 @@ const esc = (value) =>
 
 const BUCKET = "blog-covers";
 const MAX_IMAGE_BYTES = 2 * 1024 * 1024;
-const TOPICS = ["Study Tips", "Cloud", "Cybersecurity", "Career Advice"];
+const TOPICS = ["Study Tips", "Success Story", "General", "Career Advice"];
 
 async function fetchAll(makeQuery) {
   const all = [];
@@ -88,6 +88,7 @@ const SECTIONS = [
       { name: "logo_text", label: "Logo text", type: "text", hint: "Shown when the logo is missing or fails to load." },
       { name: "categories", label: "Categories", type: "array", hint: "Separate with commas." },
       { name: "description", label: "Description", type: "textarea", rows: 4 },
+      { name: "content", label: "Popup content (shown below the exam list)", type: "richtext", hint: "Edit this text and press Save. If nothing has been written yet, you see the default text that the website shows. Delete everything to go back to the default." },
       { name: "show_in_marquee", label: "Show in home page marquee", type: "checkbox", hint: "Tick karne par ye vendor home page ke sliding marquee mein aayega." },
     ],
     onOpen: (row) => {
@@ -1107,11 +1108,23 @@ async function openForm(row) {
   const ctx = { isEdit: !!row, opts };
   $("formTitle").textContent = `${row ? "Edit" : "Add"}: ${section.label}`;
   $("formFeedback").textContent = "";
+  // The vendors table has this column only after sql/21-vendor-content.sql was run.
+  const contentColumnMissing =
+    section.key === "vendors" && rows.length > 0 && !("content" in rows[0]);
   $("formBody").innerHTML = section.fields
+    .filter((f) => !(contentColumnMissing && f.name === "content"))
     .map((f) => fieldHTML(f, row ? row[f.name] : f.default, ctx))
     .join("");
   if (section.onOpen) section.onOpen(row);
   if (section.key === "blog_posts") initBlogEditor(row?.content || "");
+  if (contentColumnMissing) {
+    $("formFeedback").textContent =
+      "Popup content is not ready yet: run sql/21-vendor-content.sql in the Supabase SQL Editor, then reload.";
+  } else if (section.key === "vendors") {
+    initBlogEditor(
+      row?.content || (row ? window.buildVendorArticleHtml?.(row.name) : "") || "",
+    );
+  }
   if (section.key === "exams") {
     const enabled = $("f_engine_enabled");
     const simulator = $("f_simulator_price")?.closest(".mb-3");
@@ -1353,9 +1366,12 @@ function collect() {
     const el = $(`f_${f.name}`);
     if (!el || el.disabled) return;
     if (f.type === "richtext") {
-      out[f.name] = editorHasContent(contentEditor)
-        ? contentEditor.root.innerHTML
-        : null;
+      // The vendor popup needs plain <ul>/<ol> lists; the editor's own HTML marks bullets with attributes.
+      const html =
+        section.key === "vendors"
+          ? contentEditor.getSemanticHTML().replace(/&nbsp;/g, " ")
+          : contentEditor.root.innerHTML;
+      out[f.name] = editorHasContent(contentEditor) ? html : null;
       return;
     }
     if (f.type === "checkbox") {
@@ -1402,7 +1418,7 @@ $("recordForm").addEventListener("submit", async (event) => {
     }
     const payload = collect();
     if (
-      section.key === "blog_posts" &&
+      (section.key === "blog_posts" || "content" in payload) &&
       contentEditor.root.querySelector('img[src^="data:"]')
     ) {
       throw new Error(

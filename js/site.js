@@ -35,7 +35,9 @@
     if (event.key === "Escape") closeCart();
   });
 
-  byId("newsletterForm")?.addEventListener("submit", async (event) => {
+  // Listens on the document because exam pages add their footer after this script runs.
+  document.addEventListener("submit", async (event) => {
+    if (!(event.target instanceof HTMLFormElement) || event.target.id !== "newsletterForm") return;
     event.preventDefault();
     const email = byId("newsletterEmail");
     const message = byId("newsletterMessage");
@@ -45,6 +47,7 @@
     }
     message.style.color = "#ff9a2e";
     try {
+      if (!window.submitNewsletter) await import("/js/forms-api.js");
       if (!window.submitNewsletter) throw new Error("Newsletter service not ready");
       const result = await window.submitNewsletter(email.value);
       message.textContent =
@@ -89,6 +92,27 @@
     }
   });
 
+  // Back to top button. Inside the full-screen vendor library it scrolls that list.
+  const topButton = document.createElement("button");
+  topButton.type = "button";
+  topButton.className = "back-to-top";
+  topButton.setAttribute("aria-label", "Back to top");
+  topButton.innerHTML = '<i class="fa-solid fa-arrow-up" aria-hidden="true"></i>';
+  document.body.append(topButton);
+  const scrollArea = () =>
+    document.querySelector("#vendorModal.show .modal-body") || document.scrollingElement;
+  const updateTopButton = () =>
+    topButton.classList.toggle("show", scrollArea().scrollTop > 400);
+  // Capturing also catches the scrolling of the vendor library.
+  document.addEventListener("scroll", updateTopButton, { passive: true, capture: true });
+  document.addEventListener("shown.bs.modal", updateTopButton);
+  document.addEventListener("hidden.bs.modal", updateTopButton);
+  updateTopButton();
+  topButton.addEventListener("click", () => {
+    const calm = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    scrollArea().scrollTo({ top: 0, behavior: calm ? "auto" : "smooth" });
+  });
+
   const prefetched = new Set();
   const prefetchPage = (href) => {
     try {
@@ -123,6 +147,14 @@
       window.location.href = card.dataset.packageUrl;
     }
   });
+
+  if (document.body.classList.contains("exam-page")) {
+    import("/js/footer.js")
+      .then(({ initFooter }) => initFooter())
+      .catch((error) => {
+        console.error("Footer could not be loaded:", error);
+      });
+  }
 
   import("/js/announcement.js")
     .then(({ initAnnouncement }) => initAnnouncement())

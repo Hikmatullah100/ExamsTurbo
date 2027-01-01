@@ -3,3 +3,4 @@ node_modules/
 sql/
 supabase/
 restore-info.txt
+notify-secret.php

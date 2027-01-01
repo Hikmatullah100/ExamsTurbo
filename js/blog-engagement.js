@@ -47,9 +47,18 @@ export async function mountEngagement(root, post) {
   box.setAttribute("aria-label", "Article feedback");
   box.innerHTML = `
     <div class="blogx-engage-bar">
-      <button type="button" class="dact-btn" data-like><i class="fa-regular fa-heart" aria-hidden="true"></i> <span data-like-text></span></button>
-      <span class="dact-btn blogx-stat"><i class="fa-regular fa-eye" aria-hidden="true"></i> <span data-views></span></span>
-      <a class="dact-btn" href="#blogComments"><i class="fa-regular fa-comment" aria-hidden="true"></i> <span data-count></span></a>
+      <button class="blogx-react blogx-react-like" type="button" data-like>
+        <span class="blogx-react-icon"><i class="fa-regular fa-heart" aria-hidden="true"></i></span>
+        <span class="blogx-react-text" data-like-text></span>
+      </button>
+      <div class="blogx-react blogx-react-view">
+        <span class="blogx-react-icon"><i class="fa-solid fa-eye" aria-hidden="true"></i></span>
+        <span class="blogx-react-text" data-views></span>
+      </div>
+      <a class="blogx-react blogx-react-comment" href="#blogComments">
+        <span class="blogx-react-icon"><i class="fa-solid fa-comment-dots" aria-hidden="true"></i></span>
+        <span class="blogx-react-text" data-count></span>
+      </a>
     </div>
     <p class="blogx-engage-note" data-like-note role="status"></p>
     <h2 id="blogComments">Comments</h2>
@@ -60,11 +69,21 @@ export async function mountEngagement(root, post) {
   const el = (name) => box.querySelector(`[data-${name}]`);
   const plural = (n, word) => `${Number(n).toLocaleString("en-US")} ${word}${Number(n) === 1 ? "" : "s"}`;
 
+  // Bold number, then its word; reads as "12 Likes".
+  function showTotal(name, n, word) {
+    const [number, label] = plural(n, word).split(" ");
+    const strong = document.createElement("strong");
+    strong.textContent = number;
+    const small = document.createElement("small");
+    small.textContent = label;
+    el(name).replaceChildren(strong, " ", small);
+  }
+
   function renderLike() {
     el("like").classList.toggle("liked", liked);
     el("like").setAttribute("aria-pressed", String(liked));
     el("like").querySelector("i").className = `${liked ? "fa-solid" : "fa-regular"} fa-heart`;
-    el("like-text").textContent = plural(likes, "Like");
+    showTotal("like-text", likes, "Like");
   }
 
   function renderForm() {
@@ -94,7 +113,7 @@ export async function mountEngagement(root, post) {
       el("list").textContent = "Comments could not be loaded right now.";
       return;
     }
-    el("count").textContent = plural(data.filter((c) => c.is_approved).length, "Comment");
+    showTotal("count", data.filter((c) => c.is_approved).length, "Comment");
     if (!data.length) {
       const empty = document.createElement("p");
       empty.className = "blogx-engage-note";
@@ -188,7 +207,7 @@ export async function mountEngagement(root, post) {
     }, 0);
   });
 
-  el("views").textContent = plural(stats.views, "View");
+  showTotal("views", stats.views, "View");
   renderLike();
   renderForm();
   await loadComments();

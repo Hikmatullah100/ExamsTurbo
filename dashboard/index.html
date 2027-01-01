@@ -19,7 +19,7 @@
       href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css"
       rel="stylesheet"
     />
-    <link rel="stylesheet" href="../css/style.css?v=20261226-0029" />
+    <link rel="stylesheet" href="../css/style.css?v=20270101-sk" />
     <link rel="stylesheet" href="../css/auth.css" />
     <style>
       .account-main { display: block; }
@@ -134,7 +134,7 @@
             </button>
           </div>
         </div>
-        <div id="dashboardLoading" class="auth-loading" role="status">Verifying your session...</div>
+        <div id="dashboardLoading" class="auth-loading" role="status"><div class="sk-card"><span class="sk sk-line" style="width:30%"></span><span class="sk sk-line" style="width:60%"></span><span class="sk sk-line" style="width:45%"></span></div><div class="sk-card mt-3"><span class="sk sk-line" style="width:25%"></span><span class="sk sk-line" style="width:85%"></span><span class="sk sk-line" style="width:70%"></span></div></div>
         <div id="dashboardMessage" class="auth-feedback" role="alert" aria-live="polite" hidden></div>
         <button id="retrySession" class="btn btn-outline-light portal-btn" type="button" hidden>
           Try Again
@@ -205,7 +205,7 @@
               </div>
               <strong id="purchaseCount">0 exams</strong>
             </div>
-            <p id="purchasedMessage" class="account-status" role="status" aria-live="polite">Loading your purchases...</p>
+            <p id="purchasedMessage" class="account-status" role="status" aria-live="polite"><span class="sk sk-line" style="width:90%"></span><span class="sk sk-line" style="width:75%"></span><span class="sk sk-line" style="width:82%"></span></p>
             <div id="purchasedEmpty" class="account-empty" hidden>
               <i class="fa-solid fa-graduation-cap" aria-hidden="true"></i>
               <strong>No purchased exams yet</strong>
@@ -260,7 +260,92 @@
       </div>
     </main>
 
-    <footer class="auth-footer">© 2026 ExamsTurbo. All rights reserved.</footer>
+    <footer class="site-footer">
+      <div class="container footer-main">
+        <div class="footer-brand-col">
+          <a class="brand footer-brand" href="/"
+            ><span class="brand-mark"
+              ><img src="/assets/images/exams-turbo-icon.png" alt="" aria-hidden="true"></span
+            ><span
+              ><span class="brand-exams">EXAMS</span
+              ><span class="brand-turbo">TURBO</span></span
+            ></a
+          >
+          <p>
+           ExamsTurbo puts your IT certification prep in high gear. Explore vendors, study with exam PDFs and practice on our Exam Simulator, so you walk into exam day with confidence.
+          </p>
+          <div class="social-links">
+            <a href="#" aria-label="LinkedIn"
+              ><i class="fa-brands fa-linkedin-in"></i></a
+            ><a href="#" aria-label="Instagram"
+              ><i class="fa-brands fa-instagram"></i></a
+            ><a href="#" aria-label="X"
+              ><i class="fa-brands fa-x-twitter"></i
+            ></a><a href="https://www.reddit.com/" target="_blank" rel="noopener noreferrer" aria-label="Reddit"
+              ><i class="fa-brands fa-reddit-alien"></i></a
+            ><a href="https://www.pinterest.com/" target="_blank" rel="noopener noreferrer" aria-label="Pinterest"
+              ><i class="fa-brands fa-pinterest-p"></i></a
+            ><a href="https://www.youtube.com/" target="_blank" rel="noopener noreferrer" aria-label="YouTube"
+              ><i class="fa-brands fa-youtube"></i></a
+            >
+          </div>
+        </div>
+        <div class="footer-col">
+          <h3>QUICK LINKS</h3>
+          <a href="/">Home</a><a href="/vendors/">Vendors</a
+          ><a href="/blog/">Blog</a><a href="/community/">Community</a
+          ><a href="/about/">About Us</a><a href="/contact/">Contact</a>
+        </div>
+        <div class="footer-col">
+          <h3>COMPANY & LEGAL</h3>
+          <a href="/privacy-policy/">Privacy Policy</a><a href="/terms-and-conditions/">Terms & Conditions</a
+          ><a href="/refund-policy/">Refund Policy</a><a href="/digital-product-delivery/">Digital Product Delivery</a>
+        </div>
+        <div class="footer-col">
+          <h3>OFFICE & SUPPORT</h3>
+          <p>
+            <i class="fa-solid fa-location-dot"></i> United States
+          </p>
+          <p><i class="fa-solid fa-envelope"></i> Support@examsturbo.com</p>
+        </div>
+        <div class="footer-newsletter">
+          <h3>STAY IN THE LOOP</h3>
+          <p>Get updates about new providers and learning resources.</p>
+          <form id="newsletterForm">
+            <label class="visually-hidden" for="newsletterEmail"
+              >Email address</label
+            >
+            <div class="newsletter-input">
+              <input
+                id="newsletterEmail"
+                type="email"
+                placeholder="Your email address"
+                required
+              /><button type="submit" aria-label="Subscribe">
+                <i class="fa-solid fa-arrow-right"></i>
+              </button>
+            </div>
+            <small id="newsletterMessage">No spam. Unsubscribe anytime.</small>
+          </form>
+          <div class="secure-note">
+           
+          </div>
+        </div>
+      </div>
+      <div class="footer-bottom">
+        <div class="container footer-bottom-inner">
+          <span
+            >© <span id="currentYear"></span> ExamsTurbo. All rights
+            reserved.</span
+          ><span class="payment-methods"
+            ><i class="fa-brands fa-cc-visa"></i
+            ><i class="fa-brands fa-cc-mastercard"></i
+            ><i class="fa-brands fa-cc-paypal"></i
+            ><i class="fa-solid fa-lock"></i> Secure checkout</span
+          >
+        </div>
+      </div>
+    </footer>
     <div class="drawer-backdrop" id="drawerBackdrop"></div>
     <aside class="cart-drawer" id="cartDrawer" aria-label="Shopping cart" aria-hidden="true">
       <div class="drawer-header">

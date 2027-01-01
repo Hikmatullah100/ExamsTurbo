@@ -15,7 +15,7 @@ const fmtDate = (iso) =>
     day: "numeric",
   });
 
-const TOPICS = ["Study Tips", "Cloud", "Cybersecurity", "Career Advice"];
+const TOPICS = ["Study Tips", "Success Story", "General", "Career Advice"];
 
 let user = null;
 let posts = [];

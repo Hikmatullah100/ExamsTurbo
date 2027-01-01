@@ -27,7 +27,7 @@
       href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css"
       rel="stylesheet"
     />
-    <link rel="stylesheet" href="css/style.css" />
+    <link rel="stylesheet" href="css/style.css?v=20270101-sk" />
     <link rel="icon" type="image/png" href="/assets/images/exams-turbo-icon.png" />
   <link rel="apple-touch-icon" href="/assets/images/exams-turbo-icon.png" />
 </head>
@@ -36,8 +36,7 @@
     <div class="promo-bar">
       <div class="container promo-inner">
         <span
-          ><i class="fa-solid fa-bolt"></i> YOUR CERTIFICATION JOURNEY STARTS
-          HERE</span
+          ><i class="fa-solid fa-bolt"></i> FROM PREP TO CERTIFIED</span
         ><span class="promo-code">EXPLORE <strong>EXAMSTURBO</strong></span>
       </div>
     </div>
@@ -127,13 +126,11 @@
         <div class="hero-orb orb-two"></div>
         <div class="container hero-content">
           <div class="eyebrow">
-            <span class="eyebrow-dot"></span> YOUR CERTIFICATION JOURNEY STARTS
-            HERE
+            <span class="eyebrow-dot"></span> FROM PREP TO CERTIFIED
           </div>
-          <h1><span>YOUR GATEWAY TO</span><br /><em>CERTIFICATION EXAM PDFs
-</em></h1>
+          <h1><span>SHIFT YOUR PREP INTO TURBO</span></h1>
           <p class="hero-copy">
-           Explore a wide range of IT certification exam PDFs, discover trusted providers, and find useful study materials to support your exam preparation.
+          IT certification study PDFs and an exam simulator in one place. Learn the material, practice under exam conditions and prepare with confidence.
           </p>
           <form
             class="search-shell home-search"
@@ -253,7 +250,21 @@
               >All categories <i class="fa-solid fa-arrow-right ms-1"></i
             ></a>
           </div>
-          <div class="category-tiles" id="popularExamGrid" aria-live="polite">
+          <div class="category-tiles" id="popularExamGrid" aria-live="polite" aria-busy="true">
+            <div class="sk-card"><span class="sk sk-line" style="width:14%"></span><span class="sk sk-line" style="width:35%"></span><span class="sk sk-line" style="width:85%"></span><span class="sk sk-line" style="width:50%"></span></div>
+            <div class="sk-card"><span class="sk sk-line" style="width:14%"></span><span class="sk sk-line" style="width:35%"></span><span class="sk sk-line" style="width:85%"></span><span class="sk sk-line" style="width:50%"></span></div>
+            <div class="sk-card"><span class="sk sk-line" style="width:14%"></span><span class="sk sk-line" style="width:35%"></span><span class="sk sk-line" style="width:85%"></span><span class="sk sk-line" style="width:50%"></span></div>
+            <div class="sk-card"><span class="sk sk-line" style="width:14%"></span><span class="sk sk-line" style="width:35%"></span><span class="sk sk-line" style="width:85%"></span><span class="sk sk-line" style="width:50%"></span></div>
+            <div class="sk-card"><span class="sk sk-line" style="width:14%"></span><span class="sk sk-line" style="width:35%"></span><span class="sk sk-line" style="width:85%"></span><span class="sk sk-line" style="width:50%"></span></div>
+            <div class="sk-card"><span class="sk sk-line" style="width:14%"></span><span class="sk sk-line" style="width:35%"></span><span class="sk sk-line" style="width:85%"></span><span class="sk sk-line" style="width:50%"></span></div>
+            <div class="sk-card"><span class="sk sk-line" style="width:14%"></span><span class="sk sk-line" style="width:35%"></span><span class="sk sk-line" style="width:85%"></span><span class="sk sk-line" style="width:50%"></span></div>
+            <div class="sk-card"><span class="sk sk-line" style="width:14%"></span><span class="sk sk-line" style="width:35%"></span><span class="sk sk-line" style="width:85%"></span><span class="sk sk-line" style="width:50%"></span></div>
+            <div class="sk-card"><span class="sk sk-line" style="width:14%"></span><span class="sk sk-line" style="width:35%"></span><span class="sk sk-line" style="width:85%"></span><span class="sk sk-line" style="width:50%"></span></div>
+            <div class="sk-card"><span class="sk sk-line" style="width:14%"></span><span class="sk sk-line" style="width:35%"></span><span class="sk sk-line" style="width:85%"></span><span class="sk sk-line" style="width:50%"></span></div>
+            <div class="sk-card"><span class="sk sk-line" style="width:14%"></span><span class="sk sk-line" style="width:35%"></span><span class="sk sk-line" style="width:85%"></span><span class="sk sk-line" style="width:50%"></span></div>
+            <div class="sk-card"><span class="sk sk-line" style="width:14%"></span><span class="sk sk-line" style="width:35%"></span><span class="sk sk-line" style="width:85%"></span><span class="sk sk-line" style="width:50%"></span></div>
+          </div>
+          <template id="popularExamFallback">
             <a href="/vendors/?q=Cloud%20Computing"
               ><i class="fa-solid fa-cloud"></i><span>Cloud Computing</span></a
             ><a href="/vendors/?q=Cybersecurity"
@@ -266,7 +277,7 @@
               ><i class="fa-solid fa-brain"></i
               ><span>Artificial Intelligence</span></a
             >
-          </div>
+          </template>
         </div>
       </section>
       <section class="bulk-package-section section-pad">
@@ -374,8 +385,7 @@
             <h2>YOUR NEXT ANSWER COULD BE <span>ONE DISCUSSION AWAY.</span></h2>
             <p class="muted-copy">
               Share study strategies, ask questions, and connect with learners
-              navigating the same certification journey. Community discussions
-              are a frontend demo stored locally in this browser.
+              navigating the same certification journey.
             </p>
             <a class="btn btn-orange mt-3" href="/community/"
               >Visit the Community <i class="fa-solid fa-arrow-right ms-2"></i
@@ -421,19 +431,29 @@
         <div class="footer-brand-col">
           <a class="brand footer-brand" href="/"
             ><span class="brand-mark"
-              ><img src="assets/images/exams-turbo-icon.webp" alt="" width="30" height="30" decoding="async" aria-hidden="true"></span
+              ><img src="/assets/images/exams-turbo-icon.png" alt="" aria-hidden="true"></span
             ><span
               ><span class="brand-exams">EXAMS</span
               ><span class="brand-turbo">TURBO</span></span
             ></a
           >
           <p>
-           At ExamsTurbo, we bring IT certification resources and exam PDF providers together in one place, helping learners explore their options and prepare with confidence.
+           ExamsTurbo puts your IT certification prep in high gear. Explore vendors, study with exam PDFs and practice on our Exam Simulator, so you walk into exam day with confidence.
           </p>
           <div class="social-links">
-            <a href="/community/" aria-label="Community"
-              ><i class="fa-solid fa-users"></i
-            ></a>
+            <a href="#" aria-label="LinkedIn"
+              ><i class="fa-brands fa-linkedin-in"></i></a
+            ><a href="#" aria-label="Instagram"
+              ><i class="fa-brands fa-instagram"></i></a
+            ><a href="#" aria-label="X"
+              ><i class="fa-brands fa-x-twitter"></i
+            ></a><a href="https://www.reddit.com/" target="_blank" rel="noopener noreferrer" aria-label="Reddit"
+              ><i class="fa-brands fa-reddit-alien"></i></a
+            ><a href="https://www.pinterest.com/" target="_blank" rel="noopener noreferrer" aria-label="Pinterest"
+              ><i class="fa-brands fa-pinterest-p"></i></a
+            ><a href="https://www.youtube.com/" target="_blank" rel="noopener noreferrer" aria-label="YouTube"
+              ><i class="fa-brands fa-youtube"></i></a
+            >
           </div>
         </div>
         <div class="footer-col">
@@ -443,9 +463,16 @@
           ><a href="/about/">About Us</a><a href="/contact/">Contact</a>
         </div>
         <div class="footer-col">
+          <h3>COMPANY & LEGAL</h3>
+          <a href="/privacy-policy/">Privacy Policy</a><a href="/terms-and-conditions/">Terms & Conditions</a
+          ><a href="/refund-policy/">Refund Policy</a><a href="/digital-product-delivery/">Digital Product Delivery</a>
+        </div>
+        <div class="footer-col">
           <h3>OFFICE & SUPPORT</h3>
-          <p><i class="fa-solid fa-envelope"></i> examsturbo@gmail.com</p>
-          <p>Contact details are placeholders.</p>
+          <p>
+            <i class="fa-solid fa-location-dot"></i> United States
+          </p>
+          <p><i class="fa-solid fa-envelope"></i> Support@examsturbo.com</p>
         </div>
         <div class="footer-newsletter">
           <h3>STAY IN THE LOOP</h3>
@@ -467,7 +494,7 @@
             <small id="newsletterMessage">No spam. Unsubscribe anytime.</small>
           </form>
           <div class="secure-note">
-            <i class="fa-solid fa-lock"></i> CHECKOUT COMING SOON
+           
           </div>
         </div>
       </div>
@@ -477,7 +504,10 @@
             >© <span id="currentYear"></span> ExamsTurbo. All rights
             reserved.</span
           ><span class="payment-methods"
-            ><i class="fa-solid fa-lock"></i> Secure demo</span
+            ><i class="fa-brands fa-cc-visa"></i
+            ><i class="fa-brands fa-cc-mastercard"></i
+            ><i class="fa-brands fa-cc-paypal"></i
+            ><i class="fa-solid fa-lock"></i> Secure checkout</span
           >
         </div>
       </div>
@@ -534,7 +564,7 @@
     <script defer src="js/home-reviews.js"></script>
     <script type="module" src="./js/supabase.js"></script>
     <script src="js/exam-routes.js"></script>
-    <script type="module" src="./js/data-loader.js"></script>
+    <script type="module" src="./js/data-loader.js?v=20270101-logo"></script>
     <script type="module" src="js/home-popular-exams.js"></script>
     <script type="module" src="js/forms-api.js"></script>
     <script type="module" src="js/promo.js"></script>

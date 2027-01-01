@@ -2,7 +2,7 @@ import { supabaseClient } from "./supabase.js";
 import { PAYPAL_CLIENT_ID } from "./checkout-config.js";
 
 const STORAGE_KEY = "certivault_cart_v1";
-const SUPPORT_EMAIL = "examsturbo@gmail.com";
+const SUPPORT_EMAIL = "Support@examsturbo.com";
 const CONFIRM_ERROR =
   `Your payment could not be confirmed. If money was deducted, please contact ${SUPPORT_EMAIL} with your PayPal receipt.`;
 
@@ -508,7 +508,7 @@ async function loadOrderPreview() {
 
   setError("");
   loadingEl.hidden = false;
-  loadingEl.textContent = "Refreshing order details...";
+  loadingEl.innerHTML = '<span class="sk sk-button"></span>'.repeat(3);
   setRequestInFlight(true);
 
   try {

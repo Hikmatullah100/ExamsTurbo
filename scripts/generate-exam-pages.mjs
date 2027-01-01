@@ -42,6 +42,10 @@ const sitemapPaths = new Set([
   "/community/",
   "/contact/",
   "/vendors/",
+  "/privacy-policy/",
+  "/terms-and-conditions/",
+  "/refund-policy/",
+  "/digital-product-delivery/",
 ]);
 
 function assertPublicKey(value) {
@@ -257,7 +261,7 @@ function pageHtml(exam, content, options = {}) {
   const isTemplate = options.template === true;
   const title =
     String(content?.meta_title || "").trim() ||
-    `${exam.examCode || exam.examTitle} Exam Preparation | ExamsTurbo`;
+    `${exam.examCode || exam.examTitle} Exam Preparation | ExamsTurbo`.trim();
   const description =
     String(content?.meta_description || "").trim() ||
     exam.detailDescription ||
@@ -319,7 +323,7 @@ ${keywords}
     <link href="https://fonts.googleapis.com/css2?family=Anton&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet" />
     <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" rel="stylesheet" />
-    <link rel="stylesheet" href="/css/style.css?v=20261226-0029" />
+    <link rel="stylesheet" href="/css/style.css?v=20270101-sk" />
     <link rel="stylesheet" href="/css/exam-content.css?v=20261227-0723" />
     <link rel="stylesheet" href="/css/exam-page.css?v=20261226-0029" />
     ${isTemplate ? "" : `<script type="application/ld+json">${jsonForHtml({
@@ -359,7 +363,7 @@ ${keywords}
           </div>
           <div class="vendor-exam-information">
             <div class="section-kicker"><a id="vendorExamVendorLink" href="/vendors/?vendor=${encodeURIComponent(exam.vendorId)}#vendors">${escapeHtml(exam.vendor)}</a></div>
-            <h1 id="vendorExamDetailTitle">${escapeHtml(exam.examCode ? `${exam.examCode} Dumps 2027` : exam.examTitle)}</h1>
+            <h1 id="vendorExamDetailTitle">${isTemplate ? '<span class="sk sk-title" style="width:70%"></span>' : escapeHtml(exam.examCode ? `${exam.examCode} Dumps ${new Date().getFullYear()}` : exam.examTitle)}</h1>
             <div class="vendor-exam-metrics" id="vendorExamMetrics"></div>
             <p class="vendor-exam-description">${escapeHtml(exam.detailDescription)}</p>
           </div>
@@ -367,7 +371,7 @@ ${keywords}
             <div class="section-kicker">DIGITAL STUDY RESOURCE</div>
             <h2>Choose your option</h2>
             <div class="exam-option-list" id="examOptionList"></div>
-            <button class="btn btn-orange w-100" id="buyExamNow" type="button"${isTemplate ? " disabled" : ""}>${isTemplate ? "Loading..." : `Buy Now for ${price}`}</button>
+            <button class="btn btn-orange w-100" id="buyExamNow" type="button"${isTemplate ? " disabled" : ""}>${isTemplate ? "Buy Now" : `Buy Now for ${price}`}</button>
             <button class="btn btn-outline-light w-100" id="addExamToCart" type="button"${isTemplate ? " disabled" : ""}><i class="fa-solid fa-cart-plus me-2"></i>Add to Cart</button>
             <button class="btn btn-outline-light w-100" id="examDemoButton" type="button"><i class="fa-solid fa-play me-2"></i>Exam Simulator</button>
             <div class="vendor-exam-action-status" id="vendorExamActionStatus" role="status" aria-live="polite"></div>
@@ -404,8 +408,8 @@ ${keywords}
         <form id="checkoutForm">
           <label for="checkoutEmail">Email for delivery</label>
           <input id="checkoutEmail" type="email" placeholder="you@example.com" required />
-          <button type="submit" class="btn btn-orange w-100">Continue to Demo Checkout <i class="fa-solid fa-arrow-right ms-2"></i></button>
-          <small>Secure payment by PayPal when checkout is enabled.</small>
+          <button type="submit" class="btn btn-orange w-100">Continue to Checkout <i class="fa-solid fa-arrow-right ms-2"></i></button>
+          <small>Secure payment by PayPal.</small>
         </form>
         <div id="checkoutMessage" class="checkout-message" role="status"></div>
       </div>
@@ -602,7 +606,7 @@ async function main() {
     vendorSlug: "",
     vendor: "",
     examCode: "",
-    examTitle: "Loading exam...",
+    examTitle: "",
     shortDescription: "",
     detailDescription: "",
     questionCount: "",

@@ -817,3 +817,25 @@
     grid-template-columns: 42px 1fr 16px;
   }
 }
+
+/* The engine fills the whole window by default */
+@media (min-width: 768px) {
+  .engine-shell {
+    width: 100%;
+    min-height: 100vh;
+    margin: 0;
+    grid-template-columns: clamp(260px, 26vw, 400px) minmax(0, 1fr);
+    border: 0;
+    border-radius: 0;
+    box-shadow: none;
+  }
+  .engine-left {
+    top: 0;
+    height: 100vh;
+    min-height: 0;
+    max-height: 100vh;
+  }
+  .engine-screen {
+    max-width: 1100px;
+  }
+}

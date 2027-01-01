@@ -39,7 +39,35 @@
     };
   };
 
-  if (typeof window !== "undefined") window.buildExamArticle = buildExamArticle;
+  // Default text for a vendor popup, used until the vendor has its own content from the admin panel.
+  const buildVendorArticleHtml = (vendorName) => {
+    const name = String(vendorName);
+    const built = buildExamArticle(name);
+    const text = (value) =>
+      value
+        .replaceAll(built.label, name)
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;");
+    const list = (items) =>
+      `<ul>${items.map((item) => `<li>${text(item)}</li>`).join("")}</ul>`;
+    return [
+      `<h2>${text(built.heading)}</h2>`,
+      `<p>${text(built.introduction)}</p>`,
+      `<h3>${text(`Benefits of ${name} Certification`)}</h3>`,
+      list(built.benefits),
+      `<h3>${text(`How to Prepare for ${name} Exams`)}</h3>`,
+      `<p>${text(built.preparation)}</p>`,
+      `<h3>${text(`Why Choose Our ${name} Preparation Resources?`)}</h3>`,
+      list(built.whyChoose),
+      `<p>${text(built.final)}</p>`,
+    ].join("");
+  };
+
+  if (typeof window !== "undefined") {
+    window.buildExamArticle = buildExamArticle;
+    window.buildVendorArticleHtml = buildVendorArticleHtml;
+  }
   if (typeof module !== "undefined" && module.exports)
     module.exports = buildExamArticle;
 })();

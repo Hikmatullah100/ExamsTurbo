@@ -357,6 +357,16 @@
   function metaTag(name) {
     return document.head.querySelector(`meta[name="${name}"]`);
   }
+  // Link-preview tags (og: and twitter:) carry the same title and description.
+  const SHARE_TAGS = {
+    title: ['meta[property="og:title"]', 'meta[name="twitter:title"]'],
+    description: ['meta[property="og:description"]', 'meta[name="twitter:description"]'],
+  };
+  function setShareTags(kind, value) {
+    SHARE_TAGS[kind].forEach((selector) => {
+      document.head.querySelector(selector)?.setAttribute("content", value);
+    });
+  }
   function applySeo(content) {
     if (!seoSaved) {
       const d = metaTag("description");
@@ -371,8 +381,12 @@
     const title = str(content.meta_title);
     const desc = str(content.meta_description);
     const keys = str(content.meta_keywords);
-    if (title) document.title = title;
+    if (title) {
+      document.title = title;
+      setShareTags("title", title);
+    }
     if (desc) {
+      setShareTags("description", desc);
       let d = metaTag("description");
       if (!d) { d = h("meta", { name: "description" }); document.head.appendChild(d); }
       d.setAttribute("content", desc);
@@ -386,8 +400,12 @@
   function restoreSeo() {
     if (!seoSaved) return;
     document.title = seoSaved.title;
+    setShareTags("title", seoSaved.title);
     const d = metaTag("description");
-    if (d && seoSaved.description !== null) d.setAttribute("content", seoSaved.description);
+    if (d && seoSaved.description !== null) {
+      d.setAttribute("content", seoSaved.description);
+      setShareTags("description", seoSaved.description);
+    }
     const k = metaTag("keywords");
     if (k) {
       if (seoSaved.hadKeywordsTag) k.setAttribute("content", seoSaved.keywords || "");

@@ -23,8 +23,8 @@
       href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css"
       rel="stylesheet"
     />
-    <link rel="stylesheet" href="/css/style.css?v=20261226-0029" />
-    <link rel="stylesheet" href="/css/exam-content.css" />
+    <link rel="stylesheet" href="/css/style.css?v=20270102-full" />
+    <link rel="stylesheet" href="/css/exam-content.css?v=20270101-vc" />
     <link rel="icon" type="image/png" href="/assets/images/exams-turbo-icon.png" />
   <link rel="apple-touch-icon" href="/assets/images/exams-turbo-icon.png" />
 </head>
@@ -131,7 +131,7 @@
             <span class="eyebrow-dot"></span> YOUR CERTIFICATION JOURNEY STARTS
             HERE
           </div>
-          <h1><span>CERTIFIED VENDOR</span><br /><em>DIRECTORY</em></h1>
+          <h1><span>VENDOR DIRECTORY</span><br /><em></em></h1>
           <p class="hero-copy">
             Discover trusted IT certification providers and explore professional
             certification resources through one powerful directory.
@@ -373,7 +373,7 @@
                   data-bs-toggle="collapse"
                   data-bs-target="#faqTwo"
                 >
-                  Does this demo process real payments?
+                  How do I pay for an exam?
                 </button>
               </h3>
               <div
@@ -382,9 +382,8 @@
                 data-bs-parent="#faqAccordion"
               >
                 <div class="accordion-body">
-                  No. Checkout is a frontend demonstration only. Connect a
-                  secure server-side payment provider before accepting real
-                  payments.
+                  Add the exam to your cart and pay securely with PayPal at
+                  checkout. You need an ExamsTurbo account to place an order.
                 </div>
               </div>
             </div>
@@ -427,19 +426,22 @@
             ></a
           >
           <p>
-            Your central destination for discovering IT certification providers
-            and exploring digital learning resources.
+           ExamsTurbo puts your IT certification prep in high gear. Explore vendors, study with exam PDFs and practice on our Exam Simulator, so you walk into exam day with confidence.
           </p>
           <div class="social-links">
-            <a href="#" aria-label="Facebook"
-              ><i class="fa-brands fa-facebook-f"></i></a
-            ><a href="#" aria-label="LinkedIn"
+            <a href="#" aria-label="LinkedIn"
               ><i class="fa-brands fa-linkedin-in"></i></a
             ><a href="#" aria-label="Instagram"
               ><i class="fa-brands fa-instagram"></i></a
             ><a href="#" aria-label="X"
               ><i class="fa-brands fa-x-twitter"></i
-            ></a>
+            ></a><a href="https://www.reddit.com/" target="_blank" rel="noopener noreferrer" aria-label="Reddit"
+              ><i class="fa-brands fa-reddit-alien"></i></a
+            ><a href="https://www.pinterest.com/" target="_blank" rel="noopener noreferrer" aria-label="Pinterest"
+              ><i class="fa-brands fa-pinterest-p"></i></a
+            ><a href="https://www.youtube.com/" target="_blank" rel="noopener noreferrer" aria-label="YouTube"
+              ><i class="fa-brands fa-youtube"></i></a
+            >
           </div>
         </div>
         <div class="footer-col">
@@ -450,16 +452,15 @@
         </div>
         <div class="footer-col">
           <h3>COMPANY & LEGAL</h3>
-          <a href="#">Privacy Policy</a><a href="#">Terms & Conditions</a
-          ><a href="#">Refund Policy</a><a href="#">Disclaimer</a>
+          <a href="/privacy-policy/">Privacy Policy</a><a href="/terms-and-conditions/">Terms & Conditions</a
+          ><a href="/refund-policy/">Refund Policy</a><a href="/digital-product-delivery/">Digital Product Delivery</a>
         </div>
         <div class="footer-col">
           <h3>OFFICE & SUPPORT</h3>
           <p>
             <i class="fa-solid fa-location-dot"></i> United States
           </p>
-          <p><i class="fa-solid fa-envelope"></i> examsturbo@gmail.com</p>
-          <p><i class="fa-solid fa-phone"></i> +00 000 0000000</p>
+          <p><i class="fa-solid fa-envelope"></i> Support@examsturbo.com</p>
         </div>
         <div class="footer-newsletter">
           <h3>STAY IN THE LOOP</h3>
@@ -481,7 +482,7 @@
             <small id="newsletterMessage">No spam. Unsubscribe anytime.</small>
           </form>
           <div class="secure-note">
-            <i class="fa-solid fa-lock"></i> CHECKOUT COMING SOON
+           
           </div>
         </div>
       </div>
@@ -494,7 +495,7 @@
             ><i class="fa-brands fa-cc-visa"></i
             ><i class="fa-brands fa-cc-mastercard"></i
             ><i class="fa-brands fa-cc-paypal"></i
-            ><i class="fa-solid fa-lock"></i> Secure demo</span
+            ><i class="fa-solid fa-lock"></i> Secure checkout</span
           >
         </div>
       </div>
@@ -509,7 +510,7 @@
       aria-hidden="true"
     >
       <div
-        class="modal-dialog modal-dialog-centered modal-dialog-scrollable modal-lg"
+        class="modal-dialog modal-dialog-scrollable modal-fullscreen"
       >
         <div class="modal-content custom-modal">
           <div class="modal-header">
@@ -570,6 +571,11 @@
                 id="vendorExamLibrary"
                 aria-live="polite"
               ></ul>
+              <article
+                class="vendor-exam-article vendor-content"
+                id="vendorContent"
+                hidden
+              ></article>
             </section>
             <section
               class="vendor-exam-detail"
@@ -638,8 +644,7 @@
                     <i class="fa-solid fa-cart-plus me-2"></i>Add to Cart
                   </button>
                   <p class="vendor-exam-disclaimer">
-                    Independent educational resource. Checkout is not connected;
-                    no payment or order will be created.
+                    Independent educational resource.
                   </p>
                   <div
                     class="vendor-exam-action-status"
@@ -837,14 +842,14 @@
     <script>window.dataReady = new Promise((resolve) => { window.__resolveData = resolve; });</script>
     <script src="/js/vendors.js"></script>
     <script src="/js/exam-routes.js"></script>
-    <script src="/js/exam-article.js"></script>
+    <script src="/js/exam-article.js?v=20270101-vc"></script>
     <script src="/js/exams.js"></script>
     <script src="/js/cart.js"></script>
-    <script src="/js/main.js"></script>
+    <script src="/js/main.js?v=20270101-vc"></script>
     <script src="/js/exam-public.js"></script>
     <script src="/js/site.js"></script>
     <script type="module" src="/js/supabase.js"></script>
-    <script type="module" src="/js/data-loader.js"></script>
+    <script type="module" src="/js/data-loader.js?v=20270101-logo"></script>
     <script type="module" src="/js/forms-api.js"></script>
     <script type="module" src="/js/promo.js"></script>
   </body>

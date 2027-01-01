@@ -2,7 +2,7 @@ import { supabaseClient } from "./supabase.js";
 
 const grid = document.getElementById("popularExamGrid");
 if (grid) {
-  const fallback = grid.innerHTML;
+  const fallback = document.getElementById("popularExamFallback")?.innerHTML || "";
 
   function escapeHTML(value) {
     return String(value ?? "").replace(
@@ -30,13 +30,6 @@ if (grid) {
       `/vendors/${encodeURIComponent(row.vendor_slug)}/${encodeURIComponent(canonicalSlug || row.exam_slug)}/`
     );
   }
-
-  grid.setAttribute("aria-busy", "true");
-  grid.innerHTML = `
-    <div class="category-tile-loading" aria-live="polite">
-      <i class="fa-solid fa-spinner fa-spin" aria-hidden="true"></i>
-      <span>Loading popular exams...</span>
-    </div>`;
 
   supabaseClient
     .rpc("get_random_popular_exams", { p_limit: 12 })

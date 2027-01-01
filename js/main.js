@@ -1,4 +1,6 @@
 (() => {
+  // The year in the exam title follows the calendar.
+  const currentYear = new Date().getFullYear();
   let vendors = Array.isArray(window.VENDORS) ? window.VENDORS : [];
   const grid = document.getElementById("vendorGrid");
   const filters = document.getElementById("alphabetFilters");
@@ -686,7 +688,7 @@
     cover.alt = `${exam.vendor} ${exam.examCode} exam preparation study guide cover`;
     document.getElementById("vendorExamVendor").textContent = exam.vendor;
     document.getElementById("vendorExamDetailTitle").textContent =
-      exam.examCode ? `${exam.examCode} Dumps 2027` : exam.examTitle;
+      exam.examCode ? `${exam.examCode} Dumps ${currentYear}` : exam.examTitle;
     document.getElementById("vendorExamMetrics").innerHTML = [
       ["Exam Code", exam.examCode],
       ["Vendor", exam.vendor],
@@ -723,6 +725,35 @@
     previewImage.src = coverImage;
     previewImage.alt = cover.alt;
     window.dispatchEvent(new CustomEvent("exam:detail", { detail: exam }));
+  }
+
+  // Text below the exam list: written in the admin panel (Vendors > Edit > Popup content),
+  // or the default guide when nothing has been written for this vendor.
+  async function loadVendorContent(vendor) {
+    const box = document.getElementById("vendorContent");
+    if (!box) return;
+    box.hidden = true;
+    box.replaceChildren();
+    let html = "";
+    try {
+      const client = window.supabaseClient ||
+        (await import("/js/supabase.js")).supabaseClient;
+      const { data, error } = await client
+        .from("vendors")
+        .select("content")
+        .eq("id", vendor.id)
+        .maybeSingle();
+      if (error) throw error;
+      html = data?.content || "";
+    } catch (error) {
+      console.warn(`Could not load the content of ${vendor.id}; showing the default text:`, error);
+    }
+    if (currentVendor?.id !== vendor.id) return;
+    html = html || window.buildVendorArticleHtml?.(vendor.name) || "";
+    const sanitize = window.__examPublic?.sanitizeHTML;
+    if (!html || !sanitize) return;
+    box.replaceChildren(sanitize(html));
+    box.hidden = false;
   }
 
   function openVendor(vendor, requestedExamId = "") {
@@ -767,6 +798,8 @@
     showVendorExamLibrary();
     const demoCartSection = document.getElementById("demoCartSection");
     vendorLibrarySearch.value = requestedExamId;
+
+    loadVendorContent(vendor);
 
     async function loadVendorExams() {
       vendorExamLoadState = "loading";
@@ -851,7 +884,7 @@
             .includes(term),
       );
       vendorExamLibrary.innerHTML = vendorExamLoadState === "loading"
-        ? `<li class="certification-empty" aria-live="polite"><i class="fa-solid fa-spinner fa-spin" aria-hidden="true"></i> Loading published exams...</li>`
+        ? `<li class="sk-card" aria-hidden="true"><span class="sk sk-line" style="width:20%"></span><span class="sk sk-line" style="width:75%"></span><span class="sk sk-line" style="width:45%"></span></li>`.repeat(4)
         : vendorExamLoadState === "error"
           ? `<li class="certification-empty" role="alert">${escapeHTML(vendorExamLoadError)} <button type="button" class="btn btn-sm btn-outline-light" data-retry-vendor-exams>Retry</button></li>`
           : filteredExams.length

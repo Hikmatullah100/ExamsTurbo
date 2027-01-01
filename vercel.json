@@ -2,6 +2,8 @@
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "rewrites": [
     { "source": "/blog/:slug", "destination": "/blog-post.html" },
-    { "source": "/blog/:slug/", "destination": "/blog-post.html" }
+    { "source": "/blog/:slug/", "destination": "/blog-post.html" },
+    { "source": "/engine/:exam", "destination": "/engine/index.html" },
+    { "source": "/engine/:exam/", "destination": "/engine/index.html" }
   ]
 }

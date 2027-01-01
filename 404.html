@@ -7,12 +7,24 @@
     <title>Exam Not Found | ExamsTurbo</title>
     <link rel="icon" type="image/png" href="/assets/images/exams-turbo-icon.png" />
   <link rel="apple-touch-icon" href="/assets/images/exams-turbo-icon.png" />
+  <style>
+    html, body { margin: 0; min-height: 100%; background: #071A2F; color: #fff; }
+    html { height: 100%; }
+    body { display: flex; align-items: center; justify-content: center; font-family: Inter, Arial, sans-serif; text-align: center; }
+    a { color: #F58220; }
+  </style>
 </head>
   <body>
-  <p id="notFoundMessage">This page could not be found.</p>
+  <div id="notFound" hidden>
+    <p id="notFoundMessage">This page could not be found.</p>
     <p><a href="/vendors/">Browse the vendor library</a></p>
+  </div>
     <script>
     (async () => {
+      const showNotFound = () => {
+        document.getElementById("notFound").hidden = false;
+      };
+
       // Public (publishable) Supabase key, the same one the website already uses in js/supabase.js.
       const SUPABASE_URL = "https://zfmjphrmmomqetwybnvf.supabase.co";
       const SUPABASE_KEY = "sb_publishable_3E-kU_72T0qqWQ7bFEyTaQ_NHKqGCzK";
@@ -21,6 +33,13 @@
       const blogPost = window.location.pathname.match(/^\/blog\/([^/]+)\/?$/);
       if (blogPost) {
         window.location.replace(`/blog-post.html?slug=${blogPost[1]}`);
+        return;
+      }
+
+      // Same for /engine/<exam id>; the Test Engine page then shows the clean address again.
+      const engineExam = window.location.pathname.match(/^\/engine\/([^/]+)\/?$/);
+      if (engineExam) {
+        window.location.replace(`/engine/?exam=${engineExam[1]}`);
         return;
       }
 
@@ -42,7 +61,10 @@
       const previousPageMatch = window.location.pathname.match(
         /^\/vendors\/[a-z0-9-]+\/[a-z0-9-]+\/?$/i,
       );
-      if (!examMatch && !previousPageMatch) return;
+      if (!examMatch && !previousPageMatch) {
+        showNotFound();
+        return;
+      }
 
       const oldPath = examMatch
         ? `/exams/${examMatch[1].toLowerCase()}`
@@ -154,10 +176,12 @@
         } catch (error) {
           console.error("Could not look up the exam in the database:", error);
         }
+        showNotFound();
       } catch (error) {
         console.error("Could not resolve the legacy exam URL:", error);
         document.getElementById("notFoundMessage").textContent =
           "This exam link could not be redirected right now. Please browse the vendor library.";
+        showNotFound();
       }
     })();
     </script>

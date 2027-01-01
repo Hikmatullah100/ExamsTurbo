@@ -11,6 +11,8 @@ import { supabaseClient as sb } from "./supabase.js";
 window.supabaseClient = sb;
 
 (async () => {
+  // The year in the exam title follows the calendar.
+  const currentYear = new Date().getFullYear();
   const status = document.getElementById("vendorExamActionStatus");
   const baked =
     window.EXAM_PAGE_DATA && window.EXAM_PAGE_DATA.exam
@@ -176,7 +178,7 @@ window.supabaseClient = sb;
     }
     setText(
       "#vendorExamDetailTitle",
-      exam.examCode ? `${exam.examCode} Dumps 2027` : exam.examTitle,
+      exam.examCode ? `${exam.examCode} Dumps ${currentYear}` : exam.examTitle,
     );
     const questionCount = Number(exam.questionCount);
     const questionMetric = Number.isFinite(questionCount) && questionCount > 0
@@ -358,8 +360,9 @@ window.supabaseClient = sb;
   }
 
   function openInlineEngine() {
+    localStorage.setItem("examsTurboEngineDemo", current.id);
     window.open(
-      `/engine/?exam=${encodeURIComponent(current.id)}&demo=1&v=20261226-0029`,
+      `/engine/${encodeURIComponent(current.id)}`,
       "_blank",
       "noopener",
     );

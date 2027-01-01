@@ -25,6 +25,7 @@ let checked = {};
 let timerId = null;
 let remainingSeconds = EXAM_TIMER_SECONDS;
 let quizInProgress = false;
+let questionsLoading = false;
 
 function setStatus(message) {
   $("engineStatus").textContent = message || "";
@@ -84,6 +85,37 @@ async function imageMarkup(values) {
   return links.length ? `<div class="engine-images">${links.join("")}</div>` : "";
 }
 
+// Clean address /engine/<exam id>, or the older /engine/?exam=<exam id> links.
+function requestedExamId() {
+  const param = new URLSearchParams(window.location.search);
+  const match = window.location.pathname.match(/^\/engine\/([^/]+)\/?$/);
+  if (match && match[1] !== "index.html") {
+    try {
+      return decodeURIComponent(match[1]);
+    } catch {
+      return "";
+    }
+  }
+  return param.get("exam") || param.get("examId") || "";
+}
+
+// The demo buttons leave a note for the tab they open, so "demo" is not needed in the address.
+// The tab keeps it for reloads.
+function openedAsDemo(examId) {
+  const key = "examsTurboEngineDemo";
+  const param = new URLSearchParams(window.location.search);
+  if (param.get("embed") === "1" || param.get("demo") === "1") {
+    sessionStorage.setItem(key, examId);
+  } else if (localStorage.getItem(key) === examId) {
+    sessionStorage.setItem(key, examId);
+  } else if (performance.getEntriesByType("navigation")[0]?.type !== "reload") {
+    // Opened again in the same tab from another link, for example the dashboard.
+    sessionStorage.removeItem(key);
+  }
+  localStorage.removeItem(key);
+  return sessionStorage.getItem(key) === examId;
+}
+
 async function loadCatalog() {
   async function fetchAll(makeQuery) {
     const all = [];
@@ -117,8 +149,7 @@ async function loadCatalog() {
     picker.append(new Option(label, exam.id));
   });
 
-  const param = new URLSearchParams(window.location.search);
-  const requested = param.get("exam") || param.get("examId") || "";
+  const requested = requestedExamId();
   let requestedExam = null;
   if (requested) {
     const byId = await sb
@@ -201,7 +232,14 @@ async function selectExam(examId) {
     });
   }
 
-  const forceDemo = params.get("embed") === "1" || params.get("demo") === "1";
+  const forceDemo = openedAsDemo(examId);
+  if (!embedded) {
+    window.history.replaceState(
+      null,
+      "",
+      `/engine/${encodeURIComponent(examId)}${window.location.hash}`,
+    );
+  }
   if (forceDemo) {
     hasAccess = false;
   } else {
@@ -236,7 +274,12 @@ async function selectExam(examId) {
     }
   }
 
-  await loadQuestions();
+  questionsLoading = true;
+  try {
+    await loadQuestions();
+  } finally {
+    questionsLoading = false;
+  }
 }
 
 function currentCoverUrl(value) {
@@ -247,7 +290,8 @@ function currentCoverUrl(value) {
 
 async function loadQuestions() {
   if (!currentExam) return;
-  setStatus("Loading questions...");
+  setStatus("");
+  $("engineStatus").innerHTML = '<span class="sk sk-line" style="width:45%"></span>';
   let query = sb
     .from("engine_questions")
     .select("id,type,question_text,explanation,question_images,explanation_images,text_after_images,topic_id,is_demo,is_active,created_at,engine_topics(name)")
@@ -271,16 +315,34 @@ async function loadQuestions() {
   const ids = questions.map((question) => question.id);
   options = [];
   if (ids.length) {
-    const { data: optionData, error: optionError } = await sb
-      .from("engine_options")
-      .select("id,question_id,option_text,is_correct,sort_order")
-      .in("question_id", ids)
-      .order("sort_order");
-    if (optionError) {
+    // The database returns at most 1000 rows per request, so load the answers in
+    // small groups of questions. One large request would drop the later options.
+    const loadGroup = async (groupIds) => {
+      const rows = [];
+      for (let from = 0; ; from += 1000) {
+        const { data: optionData, error: optionError } = await sb
+          .from("engine_options")
+          .select("id,question_id,option_text,is_correct,sort_order")
+          .in("question_id", groupIds)
+          .order("sort_order")
+          .order("id")
+          .range(from, from + 999);
+        if (optionError) throw optionError;
+        rows.push(...(optionData || []));
+        if (!optionData || optionData.length < 1000) return rows;
+      }
+    };
+    const groups = [];
+    for (let start = 0; start < ids.length; start += 100) {
+      groups.push(loadGroup(ids.slice(start, start + 100)));
+    }
+    try {
+      options = (await Promise.all(groups)).flat();
+    } catch (optionError) {
+      questions = [];
       setStatus(`Answers could not be loaded: ${optionError.message}`);
       return;
     }
-    options = optionData || [];
   }
 
   const count = hasAccess ? questions.length : Math.min(questions.length, DEMO_LIMIT);
@@ -317,6 +379,19 @@ function optionsFor(questionId) {
     .sort((a, b) => (a.sort_order || 0) - (b.sort_order || 0));
 }
 
+// Number of answers the question text asks for, e.g. "(Select Three.)" -> 3.
+// Returns 0 when the text gives no number.
+function requiredSelections(question) {
+  const words = { two: 2, three: 3, four: 4, five: 5, six: 6 };
+  const text = `${question.question_text || ""} ${question.text_after_images || ""}`;
+  const number = "(two|three|four|five|six|[2-6])\\b(?![-.]\\w)";
+  const match =
+    text.match(new RegExp(`\\b(?:select|choose|pick)\\s+(?:(?:any|the|only|exactly|best)\\s+)*${number}`, "i")) ||
+    text.match(new RegExp(`\\bwhich\\s+(?:of\\s+the\\s+following\\s+)?${number}`, "i"));
+  if (!match) return 0;
+  return words[match[1].toLowerCase()] || Number(match[1]);
+}
+
 function stopTimer() {
   if (timerId) window.clearInterval(timerId);
   timerId = null;
@@ -345,6 +420,7 @@ function startTimer() {
 
 function startQuiz() {
   if (!currentExam) return setStatus("Choose an exam first.");
+  if (questionsLoading) return;
   if (!questions.length) return setStatus("No demo questions added yet");
 
   let selected = selectedMode === "exam"
@@ -389,7 +465,7 @@ async function renderQuestion() {
   } else {
     const multiple = question.type === "multiple";
     const instruction = multiple
-      ? "Select all that apply"
+      ? (requiredSelections(question) ? `Select ${requiredSelections(question)} answers` : "Select all that apply")
       : "Select one answer";
     optionsHtml = `<div class="engine-option-instruction">${instruction}</div><div class="engine-options-list" role="${multiple ? "group" : "radiogroup"}" aria-label="${instruction}">${questionOptions.map((option, optionIndex) => {
       const selected = selectedAnswers.includes(option.id);
@@ -440,6 +516,12 @@ async function renderQuestion() {
       const optionId = button.dataset.optionId;
       if (question.type === "multiple") {
         const current = answers[question.id] || [];
+        const limit = requiredSelections(question);
+        if (limit && !current.includes(optionId) && current.length >= limit) {
+          setStatus(`You can select only ${limit} answers. Unselect one to change your choice.`);
+          return;
+        }
+        setStatus("");
         answers[question.id] = current.includes(optionId)
           ? current.filter((id) => id !== optionId)
           : [...current, optionId];
@@ -474,6 +556,7 @@ function renderQuizActions(question) {
   previous.disabled = quizIndex === 0;
   previous.addEventListener("click", () => {
     if (quizIndex > 0) {
+      setStatus("");
       quizIndex -= 1;
       renderQuestion();
     }
@@ -481,7 +564,10 @@ function renderQuizActions(question) {
   actions.append(previous);
 
   const next = elButton(quizIndex === quizQuestions.length - 1 ? "Finish" : "Next", "btn engine-start");
-  next.addEventListener("click", () => nextQuestion(question));
+  next.addEventListener("click", () => {
+    setStatus("");
+    nextQuestion(question);
+  });
   actions.append(next);
 }
 
@@ -714,7 +800,24 @@ function closeEngineTab() {
   }, 100);
 }
 
+// Browsers allow fullscreen only after a user action, so the first click or
+// key press on the page opens it. After that the user can leave it freely.
+function openFullscreenByDefault(event) {
+  if (event.key === "Escape") return;
+  if (event.target.closest?.("a, select, input, #engineExit, #engineFullscreen")) return;
+  document.removeEventListener("click", openFullscreenByDefault, true);
+  document.removeEventListener("keydown", openFullscreenByDefault, true);
+  requestFullscreen();
+}
+document.addEventListener("click", openFullscreenByDefault, true);
+document.addEventListener("keydown", openFullscreenByDefault, true);
+
 $("engineFullscreen").addEventListener("click", toggleFullscreen);
+document.addEventListener("fullscreenchange", () => {
+  // Once fullscreen was opened by any control, do not force it again.
+  document.removeEventListener("click", openFullscreenByDefault, true);
+  document.removeEventListener("keydown", openFullscreenByDefault, true);
+});
 $("engineExit").addEventListener("click", closeEngineTab);
 
 $("engineExamPicker").addEventListener("change", () => selectExam($("engineExamPicker").value));
@@ -727,4 +830,10 @@ $("engineRestart").addEventListener("click", () => {
 
 window.addEventListener("beforeunload", stopTimer);
 
-loadCatalog().catch((error) => setStatus(`Engine could not load: ${error.message}`));
+loadCatalog()
+  .catch((error) => setStatus(`Engine could not load: ${error.message}`))
+  .finally(() => {
+    // No exam was opened (none requested, or an error): replace the placeholders.
+    if ($("engineVendor").querySelector(".sk")) $("engineVendor").textContent = "ExamsTurbo";
+    if ($("engineExamName").querySelector(".sk")) $("engineExamName").textContent = "Test Engine";
+  });

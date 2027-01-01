@@ -11,6 +11,18 @@
 .vendor-exam-article th { background: rgba(255, 255, 255, 0.06); }
 .vendor-exam-article blockquote { margin: 1rem 0; padding: 0.5rem 1rem; border-left: 3px solid var(--orange, #ff6a1a); background: rgba(255, 255, 255, 0.04); }
 
+/* Vendor popup: content below the exam list */
+.vendor-content { font-size: 16px; line-height: 1.8; overflow-wrap: anywhere; }
+.vendor-content p { margin: 0 0 1rem; font-size: inherit; line-height: inherit; }
+.vendor-content ul,
+.vendor-content ol { margin: 0 0 1rem; padding-left: 1.5rem; }
+.vendor-content ul { list-style: disc; }
+.vendor-content ol { list-style: decimal; }
+.vendor-content li { margin-bottom: 0.3rem; }
+.vendor-content li::marker { color: var(--orange-light, #ff9a2e); }
+.vendor-content a { color: var(--orange-light, #ff9a2e); text-decoration: underline; }
+.vendor-content > :last-child { margin-bottom: 0; }
+
 /* FAQ */
 .exam-faq-answer { white-space: pre-line; }
 

@@ -19,7 +19,8 @@
   letter-spacing: 1.2px;
 }
 .blogx-head h1 {
-  font: 800 clamp(38px, 6vw, 64px) / 1.05 "Inter", sans-serif;
+  font: var(--page-title-font);
+  letter-spacing: 1px;
   margin: 18px 0 14px;
 }
 .blogx-head h1 span { color: var(--orange-light, #ff9a2e); }
@@ -213,7 +214,59 @@
 .blogx-engage { margin-top: 26px; }
 .blogx-engage h2 { font-size: 24px; font-weight: 800; margin: 26px 0 14px; scroll-margin-top: 100px; }
 .blogx-engage-bar { display: flex; flex-wrap: wrap; gap: 10px; }
-.blogx-stat:hover { border-color: var(--glass, rgba(255, 255, 255, 0.12)); color: var(--secondary-text, #9fb3c8); }
+.blogx-react {
+  --tone: 255, 154, 46;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 14px 5px 6px;
+  border: 1px solid rgba(var(--tone), 0.28);
+  border-radius: 999px;
+  background: linear-gradient(135deg, rgba(var(--tone), 0.14), rgba(255, 255, 255, 0.03) 65%);
+  color: #fff;
+  text-align: left;
+  text-decoration: none;
+  transition: transform 0.2s, border-color 0.2s, box-shadow 0.2s;
+}
+.blogx-react-like { --tone: 255, 107, 120; }
+.blogx-react-view { --tone: 84, 182, 255; }
+.blogx-react-icon {
+  display: grid;
+  flex: none;
+  width: 28px;
+  height: 28px;
+  place-items: center;
+  border-radius: 50%;
+  background: rgba(var(--tone), 0.18);
+  color: rgb(var(--tone));
+  font-size: 13px;
+  transition: background 0.2s, color 0.2s, transform 0.2s;
+}
+.blogx-react-text { min-width: 0; line-height: 1.2; }
+.blogx-react-text strong { font-size: 15px; font-weight: 800; }
+.blogx-react-text small { color: var(--secondary-text, #b8c7d8); font-size: 13px; font-weight: 600; }
+button.blogx-react:hover,
+a.blogx-react:hover {
+  border-color: rgba(var(--tone), 0.75);
+  box-shadow: 0 5px 14px rgba(var(--tone), 0.16);
+  color: #fff;
+  transform: translateY(-1px);
+}
+button.blogx-react:hover .blogx-react-icon,
+a.blogx-react:hover .blogx-react-icon { transform: scale(1.08); }
+.blogx-react:focus-visible { outline: 3px solid rgb(var(--tone)); outline-offset: 3px; }
+.blogx-react:disabled { opacity: 0.65; }
+.blogx-react.liked { border-color: rgba(var(--tone), 0.75); }
+.blogx-react.liked .blogx-react-icon { background: rgb(var(--tone)); color: #071a2f; }
+@media (max-width: 575px) {
+  .blogx-engage-bar { gap: 6px; }
+  .blogx-react { gap: 5px; padding: 4px 9px 4px 4px; }
+  .blogx-react-icon { width: 24px; height: 24px; font-size: 12px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .blogx-react,
+  .blogx-react-icon { transition: none; }
+}
 .blogx-engage-note,
 .blogx-engage-login { color: var(--secondary-text, #9fb3c8); font-size: 15px; margin: 10px 0; }
 .blogx-engage .reply-item p { white-space: pre-line; overflow-wrap: anywhere; }
